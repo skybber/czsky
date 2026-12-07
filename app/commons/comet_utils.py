@@ -269,7 +269,10 @@ def find_mpc_comet(comet_id):
         return None
     all_comets = get_all_comets()
     c = all_comets.loc[all_comets['comet_id'] == comet_id]
-    return c.iloc[0] if len(c) > 0 else None
+    if len(c) > 0:
+        return c.iloc[0]
+    comet = Comet.query.filter_by(comet_id=comet_id).first()
+    return manual_comet_row(comet) if comet is not None else None
 
 
 def get_mpc_comet_position(mpc_comet, dt):
