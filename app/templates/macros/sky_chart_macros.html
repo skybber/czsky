@@ -43,6 +43,23 @@
       border-top-right-radius: 0px;
       border-bottom-right-radius: 0px;
     }
+
+    /* Desktop/tablet split view has the object panel on the right: the hide button sits on the map's right edge. */
+    @media only screen and (min-width: 768px) {
+      #fchart-hide-panel-box {
+        left: auto;
+        right: 0;
+      }
+      #fchart-hide-panel-box .ui.button.round-right-only {
+        border-top-left-radius: 6px;
+        border-bottom-left-radius: 6px;
+        border-top-right-radius: 0px;
+        border-bottom-right-radius: 0px;
+      }
+      #bhideleftpanel > i.icon {
+        transform: scaleX(-1);
+      }
+    }
     @media (hover: none), (pointer: coarse) {
       [data-tooltip]::before,
       [data-tooltip]::after {
@@ -761,16 +778,16 @@
         {{ back_sky_chart_navig.back_navig_inner(back, back_id, default_back, false, back_anchor, 'bback_mob', ' item', 'z-index:100;margin-bottom:8px;', ' inverted' if chart_control.theme!='light' else '') }}
     </div>
 
-    <div class="ui" style="position: absolute; top: 0; bottom: 0; display: flex; align-items: center;">
+    <div id="fchart-hide-panel-box" class="ui" style="position: absolute; top: 0; bottom: 0; display: flex; align-items: center;">
         <button id="bhideleftpanel" type="button" class="ui icon {{ '' if chart_control.theme=='light' else 'inverted' }} button custom-nav round-right-only" style="z-index:100;display:none" >
             <i class="angle left icon"></i>
-        </button>
-        <button id="bshowleftpanel1" type="button" class="ui icon {{ '' if chart_control.theme=='light' else 'inverted' }} button custom-nav round-right-only mobile hidden" style="z-index:100;display:none;">
-            <i class="angle right icon"></i>
         </button>
     </div>
 
     <div class="ui" style="position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center;">
+        <button id="bshowleftpanel1" type="button" class="ui icon {{ '' if chart_control.theme=='light' else 'inverted' }} button custom-nav round-left-only mobile hidden" style="z-index:100;display:none;">
+            <i class="angle left icon"></i>
+        </button>
         <button id="bshowleftpanel2" type="button" class="ui icon {{ '' if chart_control.theme=='light' else 'inverted' }} button custom-nav round-left-only mobile only" style="z-index:100;display:none;">
             <i class="angle left icon"></i>
         </button>

@@ -6,9 +6,9 @@
 
     SkyScene.prototype._bindScreenModeEvents = function () {
         $(this.separator).on('mousedown', (e) => {
+            const panelRight = this.isSplitPanelOnRight();
             const md = {
                 e,
-                offsetLeft: this.separator.offsetLeft,
                 firstWidth: this.iframe.offsetWidth,
                 secondLeft: $(this.fchartDiv).offset().left,
                 secondWidth: $(this.fchartDiv).width()
@@ -17,17 +17,21 @@
             $(this.iframe).css('pointer-events', 'none');
 
             $(document).on('mousemove.separator', (e) => {
-                let delta = {
-                    x: e.clientX - md.e.clientX,
-                    y: e.clientY - md.e.clientY
-                };
+                let dx = e.clientX - md.e.clientX;
 
-                delta.x = Math.min(Math.max(delta.x, -md.firstWidth), md.secondWidth);
-
-                $(this.separator).css('left', md.offsetLeft + delta.x);
-                $(this.iframe).width(md.firstWidth + delta.x);
-                $(this.fchartDiv).css('left', md.secondLeft + delta.x);
-                $(this.fchartDiv).width(md.secondWidth - delta.x);
+                if (panelRight) {
+                    // Panel on the right: dragging right shrinks the panel and widens the map.
+                    dx = Math.min(Math.max(dx, -md.secondWidth), md.firstWidth);
+                    $(this.iframe).width(md.firstWidth - dx);
+                    $(this.separator).css('right', md.firstWidth - dx);
+                    $(this.fchartDiv).width(md.secondWidth + dx);
+                } else {
+                    dx = Math.min(Math.max(dx, -md.firstWidth), md.secondWidth);
+                    $(this.iframe).width(md.firstWidth + dx);
+                    $(this.separator).css('left', md.firstWidth + dx);
+                    $(this.fchartDiv).css('left', md.secondLeft + dx);
+                    $(this.fchartDiv).width(md.secondWidth - dx);
+                }
                 this.adjustCanvasSize();
             });
 
@@ -112,10 +116,17 @@
         this.basePageDormant = false;
     };
 
+    // Desktop/tablet: object panel on the right, map on the left. Mobile keeps the panel on the left.
+    const SPLIT_PANEL_RIGHT_MIN_WIDTH = 768;
+
+    SkyScene.prototype.isSplitPanelOnRight = function () {
+        return $(window).width() >= SPLIT_PANEL_RIGHT_MIN_WIDTH;
+    };
+
     SkyScene.prototype.resetSplitViewPosition = function () {
-        $(this.fchartDiv).css('left', '');
-        $(this.fchartDiv).css('width', '');
-        $(this.iframe).css('width', '');
+        $(this.fchartDiv).css({ left: '', width: '' });
+        $(this.iframe).css({ width: '', left: '', right: '' });
+        $(this.separator).css({ left: '', right: '' });
         $(this.separator).hide();
     };
 
@@ -130,9 +141,17 @@
             $iframe.width(458);
             $separator.show();
         }
-        const leftWidth = $iframe.width() + 6;
-        $(this.fchartDiv).css('left', leftWidth);
-        $(this.fchartDiv).css('width', 'calc(100% - ' + leftWidth + 'px)');
+        const iframeWidth = $iframe.width();
+        const panelWidth = iframeWidth + 6;
+        if (this.isSplitPanelOnRight()) {
+            $iframe.css({ left: 'auto', right: 0 });
+            $separator.css({ left: 'auto', right: iframeWidth });
+            $(this.fchartDiv).css({ left: 0, width: 'calc(100% - ' + panelWidth + 'px)' });
+        } else {
+            $iframe.css({ left: '', right: '' });
+            $separator.css({ left: '', right: '' });
+            $(this.fchartDiv).css({ left: panelWidth, width: 'calc(100% - ' + panelWidth + 'px)' });
+        }
     };
 
     SkyScene.prototype.applyScreenMode = function () {

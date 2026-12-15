@@ -664,6 +664,24 @@ table.selectable tr:hover {
     user-select: none;
 }
 
+/* Desktop/tablet split view: map on the left, object panel on the right. Mobile keeps the panel on the left. */
+@media only screen and (min-width: 768px) {
+    .fchart-splitview {
+        left: 0;
+    }
+
+    .fchart-iframe,
+    .fchart-iframe-placeholder {
+        left: auto;
+        right: 0;
+    }
+
+    .fchart-separator {
+        left: auto;
+        right: 458px;
+    }
+}
+
 .planner-separator {
     position: fixed !important;
     z-index: 99;
