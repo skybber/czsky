@@ -275,7 +275,7 @@
             queryParams.delete('splitview');
             queryParams.set('fullscreen', 'true');
         }
-        history.replaceState(null, null, '?' + queryParams.toString());
+        history.replaceState(null, null, window.location.pathname + U.pageQueryString(queryParams));
         this.propagateUrlToParent();
         this.callScreenModeChangeCallback();
         this.onResize();
@@ -356,7 +356,7 @@
         } else {
             queryParams.delete('fullscreen');
         }
-        history.replaceState(null, null, '?' + queryParams.toString());
+        history.replaceState(null, null, window.location.pathname + U.pageQueryString(queryParams));
         this.propagateUrlToParent();
 
         this.callScreenModeChangeCallback();

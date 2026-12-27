@@ -283,7 +283,7 @@
         this.keyboardZoomLastTs = 0;
         this.keyboardCaptureActive = true;
         this.lastInputWasTouch = false;
-        this.URL_ANG_PRECISION = 9;
+        this.URL_ANG_PRECISION = 5;  // radians, about 2 arcsec
 
         // Wheel/pinch zoom keeps the lock target (chart object or double clicked object, ra/dec)
         // in the center until the user moves the map.
@@ -582,7 +582,12 @@
         const queryParams = new URLSearchParams(window.location.search);
         this.setViewCenterToQueryParams(queryParams, this.viewCenter);
         queryParams.set('fsz', this.fieldSizes[this.fldSizeIndex]);
-        history.replaceState(null, null, '?' + queryParams.toString());
+        if (window.PanelShell && this._isCenteredOnContextObject()
+            && !queryParams.has('dset') && !queryParams.has('drw')) {
+            // Opening the address centers the map on the object of the panel anyway.
+            ['ra', 'dec', 'az', 'alt'].forEach((name) => queryParams.delete(name));
+        }
+        history.replaceState(null, null, window.location.pathname + U.pageQueryString(queryParams));
         this.propagateUrlToParent();
     };
 
@@ -789,7 +794,7 @@
 
             const queryParams = new URLSearchParams(window.location.search);
             this.setViewCenterToQueryParams(queryParams, this.viewCenter);
-            history.replaceState(null, null, '?' + queryParams.toString());
+            history.replaceState(null, null, window.location.pathname + U.pageQueryString(queryParams));
             this.propagateUrlToParent();
             this.setCenterToHiddenInputs();
         }
@@ -868,7 +873,7 @@
         const params = new URLSearchParams(window.location.search);
         target.searchParams.forEach((value, key) => params.set(key, value));
         params.delete('screenWidth');
-        history.replaceState(null, null, target.pathname + '?' + params.toString() + window.location.hash);
+        history.replaceState(null, null, target.pathname + U.pageQueryString(params) + window.location.hash);
     };
 
     SkyScene.prototype.centerObjectInFov = function () {

@@ -9,6 +9,10 @@ from flask import has_request_context, redirect, render_template, request, url_f
 
 PANEL_EMBED = 'panel'
 
+# Arguments of the panel page kept as plain arguments of the home page to make its address readable.
+# Must match PANEL_LIST_PARAMS in app/static/js/sky_scene_utils.js
+PANEL_LIST_ARGS = ('back', 'back_id', 'season')
+
 # JSON/token endpoints and pages which do not belong to the panel
 _UNTOUCHED_ENDPOINTS = {
     'static',
@@ -48,8 +52,11 @@ def is_panel_request():
     return has_request_context() and request.args.get('embed') == PANEL_EMBED
 
 
-def get_panel_url(target):
-    """Return the panel iframe URL for a local target; anything unsafe falls back to the menu."""
+def get_panel_url(target, page_args=None):
+    """Return the panel iframe URL for a local target; anything unsafe falls back to the menu.
+
+    page_args are the arguments of the home page, they can hold PANEL_LIST_ARGS of the target.
+    """
     home_url = url_for('main.index', embed=PANEL_EMBED)
     if not target or not target.startswith('/') or target.startswith('//'):
         return home_url
@@ -59,6 +66,9 @@ def get_panel_url(target):
     if parts.scheme or parts.netloc:
         return home_url
     query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key != 'embed']
+    target_keys = {key for key, _ in query}
+    query += [(key, page_args[key]) for key in PANEL_LIST_ARGS
+              if page_args and key in page_args and key not in target_keys]
     query.append(('embed', PANEL_EMBED))
     return parts.path + '?' + urlencode(query)
 

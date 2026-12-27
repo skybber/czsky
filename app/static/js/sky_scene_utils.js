@@ -316,6 +316,36 @@
         }
     }
 
+    // Must match PANEL_LIST_ARGS in app/commons/panel_utils.py
+    const PANEL_LIST_PARAMS = ['back', 'back_id', 'season'];
+
+    // Query string of the page address ('' or '?...'), readable where the URL syntax allows it.
+    // On the map home page the panel comes first and the default split view is left out.
+    function pageQueryString(params) {
+        const res = new URLSearchParams(params);
+        if (window.PanelShell) {
+            const panel = res.get('panel');
+            res.delete('panel');
+            res.delete('splitview');
+            if (panel) {
+                const rest = Array.from(res);
+                rest.forEach(([key]) => res.delete(key));
+                // The list the object was opened from is written as plain parameters, see get_panel_url()
+                const [path, query] = panel.split(/\?(.*)/s);
+                const panelParams = new URLSearchParams(query || '');
+                const listParams = PANEL_LIST_PARAMS.filter((key) => panelParams.has(key))
+                    .map((key) => [key, panelParams.get(key)]);
+                listParams.forEach(([key]) => panelParams.delete(key));
+                const panelQuery = panelParams.toString();
+                res.set('panel', path + (panelQuery ? '?' + panelQuery : ''));
+                listParams.forEach(([key, value]) => res.set(key, value));
+                rest.forEach(([key, value]) => res.append(key, value));
+            }
+        }
+        const qs = res.toString().replace(/%(2F|3A|2C|3F|3D)/g, (code) => decodeURIComponent(code));
+        return qs ? '?' + qs : '';
+    }
+
     function urlPathOnly(url) {
         try {
             const parsed = new URL(url, window.location.origin);
@@ -397,6 +427,8 @@
         clipSegmentToRect: clipSegmentToRect,
         addOrReplaceQueryParam: addOrReplaceQueryParam,
         urlPathOnly: urlPathOnly,
+        pageQueryString: pageQueryString,
+        PANEL_LIST_PARAMS: PANEL_LIST_PARAMS,
         sceneSharedUrl: sceneSharedUrl,
         sceneMilkyCatalogUrl: sceneMilkyCatalogUrl,
         sceneMilkySelectUrl: sceneMilkySelectUrl,

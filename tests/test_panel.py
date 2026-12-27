@@ -179,6 +179,12 @@ class PanelTestCase(unittest.TestCase):
             with self.subTest(chart=chart):
                 self.assertTrue(arguments(chart) & arguments(page))
 
+    def test_home_passes_list_arguments_to_panel(self):
+        html = self._get('/?panel=/deepskyobject/NGC224/info&back=dso_list&back_id=6&fsz=180')
+        self.assertIn("'/deepskyobject/NGC224/info?back=dso_list&amp;back_id=6&amp;embed=panel'", html)
+        html = self._get('/?panel=/deepskyobject/NGC224/info?back=wishlist&back=dso_list')
+        self.assertIn("'/deepskyobject/NGC224/info?back=wishlist&amp;embed=panel'", html)
+
     def test_panel_url_accepts_only_local_paths(self):
         with self.app.test_request_context('/'):
             self.assertEqual('/comets?q=a%26b&embed=panel', get_panel_url('/comets?q=a%26b&embed=fc'))

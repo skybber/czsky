@@ -27,21 +27,32 @@
         open: open,
 
         openWithoutMap: function () {
-            const path = new URLSearchParams(window.location.search).get('panel');
-            const isLocal = path && /^\/[^\/\\]/.test(path);
-            window.location.replace(isLocal ? path : '/?menu=true');
+            const params = new URLSearchParams(window.location.search);
+            const path = params.get('panel');
+            if (!path || !/^\/[^\/\\]/.test(path)) {
+                window.location.replace('/?menu=true');
+                return;
+            }
+            const url = new URL(path, window.location.origin);
+            SkySceneUtils.PANEL_LIST_PARAMS.forEach((key) => {
+                if (params.has(key) && !url.searchParams.has(key)) {
+                    url.searchParams.set(key, params.get(key));
+                }
+            });
+            window.location.replace(url.pathname + url.search);
         },
 
         // page: { path, title, isForm, isWide, mapContext }
         onPanelLoad: function (page) {
             const params = new URLSearchParams(window.location.search);
+            SkySceneUtils.PANEL_LIST_PARAMS.forEach((key) => params.delete(key));
             if (page.path === '/') {
                 params.delete('panel');
             } else {
                 params.set('panel', page.path);
             }
-            const qs = params.toString();
-            history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+            history.replaceState(null, '', window.location.pathname
+                + SkySceneUtils.pageQueryString(params) + window.location.hash);
             if (page.title) {
                 document.title = page.title;
             }

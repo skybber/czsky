@@ -112,6 +112,13 @@
         }
     };
 
+    SkyScene.prototype._isCenteredOnContextObject = function () {
+        const target = this.contextTarget;
+        const lock = this.zoomLockTarget;
+        return !!target && !!lock && lock.ra === target.ra && lock.dec === target.dec
+            && this._isViewCenteredOnLockTarget();
+    };
+
     SkyScene.prototype.centerOnContextObject = function () {
         if (!this.contextTarget) return false;
         this._centerOnTarget(this.contextTarget, true);

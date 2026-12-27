@@ -79,7 +79,7 @@ def index():
             form.splitview.data = 'true'
         return render_template('main/chart/chart.html', chart_form=form, chart_control=chart_control,
                                mark_ra=mark_ra, mark_dec=mark_dec, panel_shell=True,
-                               default_chart_iframe_url=get_panel_url(request.args.get('panel')))
+                               default_chart_iframe_url=get_panel_url(request.args.get('panel'), request.args))
 
     lang_code = get_site_lang_code()
     news_list = News.query.filter_by(is_released=True, lang_code=lang_code).order_by(News.id.desc()).limit(3).all()

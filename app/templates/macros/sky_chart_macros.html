@@ -1283,7 +1283,7 @@
         }
         const qs = params.toString();
         if (qs === before) return;
-        history.replaceState(null, null, window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+        history.replaceState(null, null, window.location.pathname + SkySceneUtils.pageQueryString(params) + window.location.hash);
         if (typeof skyScene !== 'undefined' && skyScene && typeof skyScene.propagateUrlToParent === 'function') {
             skyScene.propagateUrlToParent();
         }
