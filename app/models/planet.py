@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from .. import db
 
 from flask_babel import gettext
@@ -26,6 +28,11 @@ ALL_LOCALE_NAMES = [
 ]
 
 
+@lru_cache(maxsize=1)
+def _get_planet_ephemeris():
+    return load('de421.bsp')
+
+
 class Planet(db.Model):
     __tablename__ = 'planets'
     id = db.Column(db.Integer, primary_key=True)
@@ -36,6 +43,10 @@ class Planet(db.Model):
     _iau_dict = None
     _id_dict = None
 
+    @property
+    def eph(self):
+        return _get_planet_ephemeris()[BODY_KEY_DICT[self.iau_code.lower()]]
+
     def get_localized_name(self):
         return gettext(self.iau_code).capitalize()
 
@@ -43,10 +54,8 @@ class Planet(db.Model):
     def get_all(cls):
         if Planet._all is None:
             all_pl = []
-            eph = load('de421.bsp')
             for pl in Planet.query.all():
                 db.session.expunge(pl)
-                pl.eph = eph[BODY_KEY_DICT[pl.iau_code.lower()]]
                 all_pl.append(pl)
             Planet._all = all_pl
 
