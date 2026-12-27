@@ -41,7 +41,13 @@
     }
 
     if (FULL_PAGE_PATH.test(window.location.pathname)) {
-        window.parent.location.href = withoutEmbed(window.location);
+        const navigation = window.parent.performance.getEntriesByType('navigation')[0];
+        if (navigation && navigation.type === 'back_forward') {
+            // Returned from the full page, do not open it again.
+            window.location.replace('/?embed=' + PANEL_EMBED);
+        } else {
+            window.parent.location.href = withoutEmbed(window.location);
+        }
         return;
     }
 
@@ -53,10 +59,22 @@
     };
 
     document.addEventListener('DOMContentLoaded', function () {
+        // The narrow panel gets the phone layout; what depends on the window size is corrected here.
         if (window.parent.innerWidth >= 768) {
-            $('.panel-wide-window').removeClass('mobile hidden');
+            $('.panel-wide-window').removeClass('mobile tablet computer only hidden');
+            $('.panel-small-window').hide();
         }
     });
+
+    // Capturing, so that the row's own onclick does not load the page into the panel first.
+    document.addEventListener('click', function (e) {
+        const row = e.target.closest && e.target.closest('[data-full-page-url]');
+        if (row && e.button === 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.parent.location.href = withoutEmbed(new URL(row.dataset.fullPageUrl, window.location.href));
+        }
+    }, true);
 
     document.addEventListener('click', function (e) {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
@@ -82,6 +100,11 @@
             fetch(url.href, { credentials: 'same-origin' }).finally(function () {
                 window.parent.location.reload();
             });
+            return;
+        }
+        if (FULL_PAGE_PATH.test(url.pathname)) {
+            e.preventDefault();
+            window.parent.location.href = withoutEmbed(url);
             return;
         }
         if (/^\/account\/(login|logout|register)$/.test(url.pathname)) {

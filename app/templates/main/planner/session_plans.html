@@ -14,7 +14,7 @@
                         {{ _('Session Plans') }}
                     </div>
                 </div>
-                <a class="ui right floated icon positive mini mobile hidden button" href="{{ url_for('main_sessionplan.new_session_plan') }}">
+                <a class="ui right floated icon positive mini mobile hidden panel-wide-window button" href="{{ url_for('main_sessionplan.new_session_plan') }}">
                     <i class="plus icon"></i>
                     {{ _('New session plan') }}
                 </a>
@@ -25,7 +25,7 @@
                     {{ search_form.status(class='ui dropdown button',onchange='this.form.submit()') }}
                     <div class="top right aligned floating ui label">{{ _('Status') }}</div>
                 </div>
-                <div class="ui right search item mobile hidden">
+                <div class="ui right search item mobile hidden panel-wide-window">
                     <div class="ui action input">
                         {{ search_form.hidden_tag() }}{{ search_form.q(size=20) }}
                         <button class="ui icon button">
@@ -35,7 +35,7 @@
                 </div>
             </form>
 
-            <div style="overflow-x: scroll;" class="computer tablet only">
+            <div style="overflow-x: scroll;" class="computer tablet only panel-wide-window">
                 <table class="ui searchable sortable unstackable selectable celled table">
                     <thead>
                         <tr>
@@ -47,7 +47,8 @@
                     </thead>
                     <tbody>
                     {% for p in session_plans %}
-                        <tr onclick="window.location.href = '{{ url_for('main_sessionplan.session_plan_schedule', session_plan_id=p.id) }}';">
+                        <tr data-full-page-url="{{ url_for('main_sessionplan.session_plan_schedule', session_plan_id=p.id) }}"
+                            onclick="window.location.href = '{{ url_for('main_sessionplan.session_plan_schedule', session_plan_id=p.id) }}';">
                             <td>{{ p.for_date.strftime('%Y-%m-%d') }}</td>
                             <td>{{ p.title[:64] }}</td>
                             <td>{{ p.location.name }}</td>
@@ -60,7 +61,7 @@
                 </table>
             </div>
 
-            <div style="overflow-x: scroll;" class="mobile only">
+            <div style="overflow-x: scroll;" class="mobile only panel-small-window">
                 <table class="ui searchable sortable unstackable selectable celled table mobile only">
                     <thead>
                         <tr>

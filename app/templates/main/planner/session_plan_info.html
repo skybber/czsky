@@ -8,8 +8,16 @@
     {% set back_id = request.args.get('back_id') %}
 {% endif %}
 
+{# The schedule takes the whole window, the other pages belong next to the map #}
+{% set info_url = url_for('main_sessionplan.session_plan_info', session_plan_id=session_plan.id) %}
+{% set plans_url = url_for('main_sessionplan.session_plans') %}
+{% if type == 'schedule' and not is_panel_request() %}
+    {% set info_url = url_for('main.index', panel=info_url) %}
+    {% set plans_url = url_for('main.index', panel=plans_url) %}
+{% endif %}
+
 {% set edit_endpoints = [
-    ('main_sessionplan.session_plan_info', url_for('main_sessionplan.session_plan_info', session_plan_id=session_plan.id), _('Info'), 'info'),
+    ('main_sessionplan.session_plan_info', info_url, _('Info'), 'info'),
     ('main_sessionplan.session_plan_schedule', url_for('main_sessionplan.session_plan_schedule', session_plan_id=session_plan.id), _('Schedule'), 'schedule'),
     ('main_sessionplan.session_plan_chart', url_for('main_sessionplan.session_plan_chart', session_plan_id=session_plan.id, splitview='true'), _('Map'), 'chart'),
 ] %}
@@ -189,7 +197,7 @@
                             {{ _('Dashboard') }}
                         </a>
                     {% else %}
-                        <a class="ui basic icon compact button" href="{{ url_for('main_sessionplan.session_plans') }}">
+                        <a class="ui basic icon compact button" href="{{ plans_url }}">
                             <i class="caret left icon"></i>
                             <i class="tasks icon mobile hidden"></i>
                         </a>
@@ -221,8 +229,8 @@
             </div>
 
             {% if is_mine_session_plan %}
-                {{ navigation(edit_endpoints, 'computer tablet only') }}
-                {{ navigation(overview_endpoints, 'mobile only') }}
+                {{ navigation(edit_endpoints, 'computer tablet only panel-wide-window') }}
+                {{ navigation(overview_endpoints, 'mobile only panel-small-window') }}
             {% else %}
                 {{ navigation(overview_endpoints, '') }}
             {% endif %}

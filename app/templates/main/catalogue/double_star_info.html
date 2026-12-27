@@ -139,7 +139,7 @@
                 {{ commons.wish_observed_double_star_toolbar(current_user, double_star.id, wish_list, observed_list) }}
                 {{ commons.offered_session_plans_double_star_toolbar(double_star.id, offered_session_plans) }}
                 {% if editable %}
-                    <a class="ui icon mini button mobile hidden" style="float:left;margin-left:5px;" href="{{ url_for('main_double_star.double_star_edit', double_star_id=double_star.id, back=back, back_id=back_id) }}">
+                    <a class="ui icon mini button mobile hidden panel-wide-window" style="float:left;margin-left:5px;" href="{{ url_for('main_double_star.double_star_edit', double_star_id=double_star.id, back=back, back_id=back_id) }}">
                         <i class="caret edit icon"></i>
                     </a>
                 {% endif %}
