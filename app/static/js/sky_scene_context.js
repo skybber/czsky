@@ -37,6 +37,67 @@
         return result.pathname + result.search;
     };
 
+    // Interval of the trajectory of a comet or a minor planet. The server sends the default one, the
+    // one set by the user is kept for the object, so that its tabs and a page reload do not lose it.
+    const INTERVAL_KEY = 'trajectoryInterval';
+
+    function toIsoDate(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+    }
+
+    function fromIsoDate(text) {
+        const parts = String(text).split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function withInterval(context, from, to) {
+        const url = parse(context.scene);
+        url.searchParams.set('traj_from', from);
+        url.searchParams.set('traj_to', to);
+        return Object.assign({}, context, { scene: url.pathname + url.search });
+    }
+
+    SkyScene.prototype._withStoredInterval = function (context) {
+        if (!context || !parse(context.scene).searchParams.has('traj_from')) return context;
+        let stored = null;
+        try {
+            stored = JSON.parse(sessionStorage.getItem(INTERVAL_KEY));
+        } catch (e) {
+            // Storage not available, use the default interval
+        }
+        return stored && stored.path === parse(context.scene).pathname
+            ? withInterval(context, stored.from, stored.to) : context;
+    };
+
+    // Dates { from, to }, null if the context has no trajectory.
+    SkyScene.prototype.getTrajectoryInterval = function () {
+        const params = this.sceneContext ? parse(this.sceneContext.scene).searchParams : null;
+        if (!params || !params.has('traj_from') || !params.has('traj_to')) return null;
+        return { from: fromIsoDate(params.get('traj_from')), to: fromIsoDate(params.get('traj_to')) };
+    };
+
+    SkyScene.prototype.setTrajectoryInterval = function (from, to) {
+        if (!this.getTrajectoryInterval()) return;
+        const context = withInterval(this.sceneContext, toIsoDate(from), toIsoDate(to));
+        if (context.scene === this.sceneContext.scene) return;
+        try {
+            sessionStorage.setItem(INTERVAL_KEY, JSON.stringify({
+                path: parse(context.scene).pathname, from: toIsoDate(from), to: toIsoDate(to),
+            }));
+        } catch (e) {
+            // Storage not available, the interval is kept until the panel changes
+        }
+        this.sceneContext = context;
+        this.sceneUrl = this._withSceneContext(this.sceneUrl);
+        this.forceReloadImage();
+    };
+
+    SkyScene.prototype.onTrajectoryInterval = function (callback) {
+        this.onTrajectoryIntervalCallback = callback;
+        callback(this.getTrajectoryInterval());
+    };
+
     // Identifies what the context shows; tabs of one object share it.
     function contextKey(context) {
         return context ? parse(context.scene).pathname + '|' + JSON.stringify(context.object || null) : '';
@@ -44,7 +105,7 @@
 
     // focus: center the view on the context's object, unless the object is already the shown one.
     SkyScene.prototype.setSceneContext = function (context, focus) {
-        context = context || null;
+        context = this._withStoredInterval(context || null);
         const previousUrl = this.sceneUrl;
         const isChanged = contextKey(context) !== contextKey(this.sceneContext);
         this.sceneContext = context;
@@ -62,6 +123,9 @@
         this.contextTarget = null;
         this.hasObject = false;
         // Centering loads the scene as well
+        if (this.onTrajectoryIntervalCallback) {
+            this.onTrajectoryIntervalCallback(this.getTrajectoryInterval());
+        }
         const isCentered = !!(context && context.object) && this._setContextTarget(context.object);
         if (!isCentered && (isChanged || this.sceneUrl !== previousUrl)) {
             this.forceReloadImage();

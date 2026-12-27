@@ -263,8 +263,9 @@
             <input type="hidden" id="is_equatorial" name="{{ chart_form.is_equatorial.name }}" value="{{ chart_form.is_equatorial.data }}">
             <input type="hidden" id="mobile_menu_bottom" name="{{ chart_form.mobile_menu_bottom.name }}" value="{{ chart_form.mobile_menu_bottom.data }}">
 
-            {% if chart_control.has_date_from_to %}
-                <div class="ui horizontally fitted mobile hidden item" style="z-index:100;">
+            {# On the home page map it belongs to the comet or minor planet opened in the panel #}
+            {% if chart_control.has_date_from_to or embed == 'panel' %}
+                <div id="trajectory_interval" class="ui horizontally fitted mobile hidden item" style="z-index:100;{{ 'display:none;' if embed == 'panel' }}">
                     <div class="chart-popup ui small icon button" data-inverted="" data-tooltip="{{ _('Interval') }}" data-position="bottom center" data-variation="inverted tiny basic">
                         <i class="calendar icon"></i>
                     </div>
@@ -273,8 +274,7 @@
                             <div class="ui calendar" id="cal_date_from">
                                 <div class="ui small input left icon">
                                     <i class="calendar icon"></i>
-                                    <input name="{{ chart_form.date_from.name }}" placeholder="Date" type="text"
-                                            value="{{ chart_form.date_from.data.strftime('%d/%m/%Y') if chart_form.date_from.data else ''}}">
+                                    <input {% if embed != 'panel' %}name="{{ chart_form.date_from.name }}" value="{{ chart_form.date_from.data.strftime('%d/%m/%Y') if chart_form.date_from.data else ''}}"{% endif %} placeholder="Date" type="text">
                                 </div>
                             </div>
                             <div class="ui left pointing label">
@@ -285,8 +285,7 @@
                             <div class="ui calendar" id="cal_date_to">
                                 <div class="ui small input left icon">
                                     <i class="calendar icon"></i>
-                                    <input name="{{ chart_form.date_to.name }}" placeholder="Date" type="text"
-                                            value="{{ chart_form.date_to.data.strftime('%d/%m/%Y') if chart_form.date_to.data else ''}}">
+                                    <input {% if embed != 'panel' %}name="{{ chart_form.date_to.name }}" value="{{ chart_form.date_to.data.strftime('%d/%m/%Y') if chart_form.date_to.data else ''}}"{% endif %} placeholder="Date" type="text">
                                 </div>
                             </div>
                             <div class="ui left pointing label">
@@ -1655,6 +1654,10 @@
             dsoMagRangeValues
         );
 
+        {% if embed == 'panel' %}
+        skyScene.onTrajectoryInterval(syncTrajectoryInterval);
+        {% endif %}
+
         skyScene.onFieldChange(function(fldSizeIndex) {
             submitDisabled = true;
             $('#radius').val(fldSizeIndex);
@@ -2552,6 +2555,25 @@
         }
     });
 
+    {% if embed == 'panel' %}
+    function applyTrajectoryInterval(dateFrom, dateTo) {
+        if (dateFrom && dateTo && dateFrom < dateTo) {
+            skyScene.setTrajectoryInterval(dateFrom, dateTo);
+        }
+    }
+
+    // interval: { from, to } of the object shown by the map, null if it has no trajectory
+    function syncTrajectoryInterval(interval) {
+        $('#trajectory_interval').css('display', interval ? '' : 'none');
+        if (interval) {
+            $('#cal_date_from').calendar('set date', interval.from, true, false);
+            $('#cal_date_to').calendar('set date', interval.to, true, false);
+        } else if ($('#trajectory_interval .ui.popup').hasClass('visible')) {
+            $('#trajectory_interval .chart-popup').popup('hide');
+        }
+    }
+    {% endif %}
+
     $('#cal_date_from').calendar({
         type: 'date',
         monthFirst: false,
@@ -2565,6 +2587,11 @@
                 return day + '/' + month + '/' + year;
             }
         },
+        {% if embed == 'panel' %}
+        onChange: function (date) {
+            applyTrajectoryInterval(date, $('#cal_date_to').calendar('get date'));
+        }
+        {% endif %}
     });
 
     $('#cal_date_to').calendar({
@@ -2580,9 +2607,15 @@
                 return day + '/' + month + '/' + year;
             }
         },
+        {% if embed == 'panel' %}
+        onChange: function (date) {
+            applyTrajectoryInterval($('#cal_date_from').calendar('get date'), date);
+        }
+        {% else %}
         onChange: function () {
             $(this).closest('form').submit();
         }
+        {% endif %}
     });
 
     $('#cal_chart_date_time').calendar({
