@@ -113,10 +113,6 @@
     </div>
 {% endmacro %}
 
-{# --- Catalogue Data --- #}
-{% macro comet_catalogue_data() %}
-{% endmacro %}
-
 {# --- Light curve --- #}
 {% macro comet_light_curve() %}
     {{ commons.light_curve_range_menu('main_comet.comet_light_curve', light_curve_ranges, light_curve_range,
@@ -281,7 +277,9 @@
                 </div>
             </div>
 
-            {{ navigation(endpoints) }}
+            {% if type != 'name_only' %}
+                {{ navigation(endpoints) }}
+            {% endif %}
             {% if type == 'info' %}
                 {{ comet_info() }}
             {% elif type == 'cobs_observations' %}
@@ -292,9 +290,6 @@
                 {{ comet_light_curve() }}
             {% elif type == 'observation_log' %}
                 {{ comet_observation_log() }}
-            {% else %}
-                {{ comet_info() }}
-                {# {{ comet_catalogue_data() }} #}
             {% endif %}
         </div>
     </div>

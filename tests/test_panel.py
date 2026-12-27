@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+from types import SimpleNamespace
 from datetime import date, datetime
 from html import unescape
 from unittest.mock import patch
@@ -8,7 +9,19 @@ from unittest.mock import patch
 from app import create_app, db
 from app.commons import panel_map_context
 from app.commons.panel_utils import CHART_COUNTERPARTS, get_panel_url
-from app.models import Constellation, DeepskyObject, Planet, Role, SessionPlan, SessionPlanItem, SessionPlanItemType, User
+from app.models import (
+    Comet,
+    Constellation,
+    DeepskyObject,
+    DoubleStarList,
+    DoubleStarListDescription,
+    Planet,
+    Role,
+    SessionPlan,
+    SessionPlanItem,
+    SessionPlanItemType,
+    User,
+)
 
 
 class PanelTestCase(unittest.TestCase):
@@ -178,6 +191,70 @@ class PanelTestCase(unittest.TestCase):
         for chart, page in CHART_COUNTERPARTS.items():
             with self.subTest(chart=chart):
                 self.assertTrue(arguments(chart) & arguments(page))
+
+    def _get_redirect(self, url, site='cross-site', dest='document'):
+        return self.client.get(url, headers={'Sec-Fetch-Site': site, 'Sec-Fetch-Dest': dest}).location
+
+    def test_links_from_other_sites_open_next_to_map(self):
+        for url, expected in (
+            ('/deepskyobject/NGC224/info', '/?panel=/deepskyobject/NGC224/info'),
+            ('/deepskyobject/NGC224', '/?panel=/deepskyobject/NGC224'),
+            ('/deepskyobject/NGC224/seltab', '/?panel=/deepskyobject/NGC224/seltab'),
+            ('/deepskyobject/NGC224/chart?splitview=true&ra=1.5&dec=0.5&fsz=12&back=dso_list&back_id=6',
+             '/?panel=/deepskyobject/NGC224/info&back=dso_list&back_id=6&ra=1.5&dec=0.5&fsz=12'),
+            ('/deepskyobject/NGC224/chart?fullscreen=true', '/?panel=/deepskyobject/NGC224/info&fullscreen=true'),
+            ('/comet/C2023 A3/info?date_from=2026-01-01&date_to=2026-02-01',
+             '/?panel=/comet/C2023%2520A3/info?date_from=2026-01-01%26date_to=2026-02-01'),
+            ('/dso-list/6/chart?obj_id=dso5', '/?panel=/dso-list/6'),
+            ('/comets', '/?panel=/comets'),
+            ('/chart', '/'),
+            ('/chart?mra=1.5&mdec=0.5', '/?mra=1.5&mdec=0.5'),
+        ):
+            with self.subTest(url=url):
+                location = self._get_redirect(url)
+                self.assertIn(location, (expected, expected + '/info'))
+        self.assertEqual('/?panel=/comets', self._get_redirect('/comets', site='none'))
+
+    def test_only_page_visits_from_outside_are_redirected(self):
+        url = '/constellation/AND/info'
+        self.assertIsNone(self.client.get(url).location)  # crawlers
+        self.assertIsNone(self._get_redirect(url, site='same-origin'))
+        self.assertIsNone(self._get_redirect(url, dest='iframe'))
+        self.assertIsNone(self._get_redirect(url + '?embed=fc'))
+        for url in ('/', '/about', '/account/login', '/chart/scene-v1', '/deepskyobject/NGC224/chart/scene-v1'):
+            with self.subTest(url=url):
+                self.assertNotIn('panel=', self._get_redirect(url) or '')
+
+    def test_comet_in_panel_has_no_map_of_its_own(self):
+        db.session.add(Comet(comet_id='K25A060', designation='C/2025 A6 (Lemmon)'))
+        db.session.commit()
+        comets = {name: SimpleNamespace(comet_id=name, designation=name) for name in ('K25A060', 'K26C010')}
+        with patch('app.main.solarsystem.comet_views.find_mpc_comet', comets.get):
+            for page in ('', '/info', '/catalogue_data'):
+                response = self.client.get('/comet/K25A060' + page + '?embed=panel&splitview=true', follow_redirects=True)
+                self.assertEqual('/comet/K25A060/cobs-observations', response.request.path)
+                self.assertEqual(200, response.status_code)
+            dates = 'date_from=01-01-2027&date_to=20-01-2027'
+            response = self.client.get('/comet/K25A060/info?embed=panel&' + dates, follow_redirects=True)
+            self.assertIn('traj_from=2027-01-01\\u0026traj_to=2027-01-20', response.get_data(as_text=True))
+            # Known to MPC, not imported to the db yet
+            html = self._get('/comet/K26C010/info?embed=panel')
+            self.assertIn('K26C010', html)
+            self.assertNotIn('id="fchart-div"', html)
+            self.assertEqual(404, self.client.get('/comet/unknown/info?embed=panel').status_code)
+
+    def test_double_star_list_with_detail_view_opens_as_table(self):
+        double_star_list = DoubleStarList(name='David', long_name='David', has_detail_view=True)
+        db.session.add(double_star_list)
+        db.session.flush()
+        db.session.add(DoubleStarListDescription(double_star_list_id=double_star_list.id, long_name='David',
+                                                 short_descr='', lang_code='cs', text='About the list'))
+        db.session.commit()
+        response = self.client.get('/double-star-list/David/seltab?embed=panel')
+        self.assertEqual('/double-star-list/David/info?embed=panel', response.location)
+        html = self._get(response.location)
+        self.assertIn('About the list', html)
+        self.assertIn('/double-star-list/{}/detail?embed=panel'.format(double_star_list.id), html)
 
     def test_home_passes_list_arguments_to_panel(self):
         html = self._get('/?panel=/deepskyobject/NGC224/info&back=dso_list&back_id=6&fsz=180')

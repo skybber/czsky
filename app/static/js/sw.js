@@ -15,7 +15,8 @@ self.addEventListener('install', function () {
 });
 
 self.addEventListener('activate', function (event) {
-    event.waitUntil(self.clients.claim());
+    const preload = self.registration.navigationPreload;
+    event.waitUntil(Promise.all([self.clients.claim(), preload ? preload.enable() : null]));
 });
 
 self.addEventListener('fetch', function (event) {
@@ -23,7 +24,11 @@ self.addEventListener('fetch', function (event) {
         return;
     }
     event.respondWith(
-        fetch(event.request).catch(function () {
+        // The preloaded response belongs to the original request of the browser. A request sent from here
+        // loses the information that the visitor comes from another site, see _redirect_to_map_home().
+        Promise.resolve(event.preloadResponse).then(function (response) {
+            return response || fetch(event.request);
+        }).catch(function () {
             return new Response(OFFLINE_HTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         })
     );

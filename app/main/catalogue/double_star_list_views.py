@@ -78,9 +78,6 @@ def double_star_list_seltab(double_star_list_id):
     if double_star_list is None:
         abort(404)
 
-    if double_star_list.has_detail_view:
-        return redirect(url_for('main_double_star_list.double_star_list_detail', double_star_list_id=double_star_list_id))
-
     return redirect(url_for('main_double_star_list.double_star_list_info', double_star_list_id=double_star_list_id))
 
 

@@ -10,16 +10,16 @@
 
 {% macro navigation() %}
     <div class="ui icon secondary pointing menu">
+        <a class="item {% if request.endpoint == 'main_double_star_list.double_star_list_info' %}active{% endif %}"
+           href="{{ url_for('main_double_star_list.double_star_list_info', double_star_list_id=double_star_list.id, back=back, back_id=back_id) }}">
+            {{ _('Info') }}
+        </a>
 {% if double_star_list.has_detail_view %}
         <a class="item {% if request.endpoint == 'main_double_star_list.double_star_list_detail' %}active{% endif %}"
            href="{{ url_for('main_double_star_list.double_star_list_detail', double_star_list_id=double_star_list.id, back=back, back_id=back_id) }}">
             {{ _('Detail') }}
         </a>
 {% endif %}
-        <a class="item {% if request.endpoint == 'main_double_star_list.double_star_list_info' %}active{% endif %}"
-           href="{{ url_for('main_double_star_list.double_star_list_info', double_star_list_id=double_star_list.id, back=back, back_id=back_id) }}">
-            {{ _('Info') }}
-        </a>
         <a class="item {% if request.endpoint == 'main_double_star_list.double_star_list_chart' %}active{% endif %}"
            href="{{ url_for('main_double_star_list.double_star_list_chart', double_star_list_id=double_star_list.id, back=back, back_id=back_id, splitview='true') }}">
             {{ _('Map') }}
@@ -191,21 +191,19 @@
 {% endmacro %}
 
 {% macro double_star_list_info(double_star_list) %}
-    {% if not double_star_list.has_detail_view %}
-        <div class="ui {{ 'inverted' if inverted_accordion else '' }} segment">
-            <div class="ui {{ 'inverted' if inverted_accordion else '' }} fluid accordion">
-              <div class="title">
-                <i class="dropdown icon"></i>
-                {{ _('Description') }}
-              </div>
-              <div class="content markdown">
-                    {% filter extended_commonmark('') %}
+    <div class="ui {{ 'inverted' if inverted_accordion else '' }} segment">
+        <div class="ui {{ 'inverted' if inverted_accordion else '' }} fluid accordion">
+          <div class="title">
+            <i class="dropdown icon"></i>
+            {{ _('Description') }}
+          </div>
+          <div class="content markdown">
+                {% filter extended_commonmark('') %}
 {{ double_star_list_descr.text }}
-                    {% endfilter %}
-              </div>
-            </div>
+                {% endfilter %}
+          </div>
         </div>
-    {% endif %}
+    </div>
 
     <form action="{{ url_for('main_double_star_list.double_star_list_info', double_star_list_id=double_star_list.id) }}" method="post" name="search">
         <div class="ui menu">

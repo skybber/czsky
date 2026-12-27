@@ -63,6 +63,7 @@ from app.commons.comet_utils import (
     update_comets_positions,
 )
 
+from app.commons.panel_utils import is_panel_request
 from app.commons.utils import to_float, is_splitview_supported, is_mobile
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
@@ -327,6 +328,14 @@ def comet_info(comet_id):
         return redirect(url_for('main_comet.comet_info', comet_id=comet.comet_id, **args))
 
     comet_db = Comet.query.filter_by(comet_id=comet.comet_id).first()
+
+    if is_panel_request():
+        # The map is next to the panel
+        if comet_db:
+            args = {key: value for key, value in request.args.items() if key not in ('fullscreen', 'splitview')}
+            return redirect(url_for('main_comet.comet_cobs_observations', comet_id=comet.comet_id, **args))
+        # New comet, the other pages need it in the db
+        return render_template('main/solarsystem/comet_info.html', type='name_only', comet=comet, embed=request.args.get('embed'))
 
     form = CometFindChartForm()
 
@@ -683,7 +692,8 @@ def comet_catalogue_data(comet_id):
     comet = find_mpc_comet(comet_id)
     if comet is None:
         abort(404)
-    return render_template('main/solarsystem/comet_info.html', type='catalogue_data')
+    return redirect(url_for('main_comet.comet_info', comet_id=comet.comet_id, **request.args.to_dict(flat=True)))
+
 
 @main_comet.route('/comet/<string:comet_id>/observation-log', methods=['GET', 'POST'])
 def comet_observation_log(comet_id):

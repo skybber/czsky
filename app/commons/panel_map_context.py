@@ -3,7 +3,7 @@
 A list is highlighted by its own scene endpoint. An object opened from a list keeps the list and is
 marked in it, otherwise the object's scene endpoint is used.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 from flask import request, url_for
@@ -16,6 +16,8 @@ _LIST_PAGES = {
     'main_comet.comets': ('main_comet.comets_chart_scene_v1', None),
     'main_minor_planet.minor_planets': ('main_minor_planet.minor_planets_chart_scene_v1', None),
     'main_double_star_list.double_star_list_info':
+        ('main_double_star_list.double_star_list_chart_scene_v1', 'dbl_star_list'),
+    'main_double_star_list.double_star_list_detail':
         ('main_double_star_list.double_star_list_chart_scene_v1', 'dbl_star_list'),
     'main_dso_list.dso_list_info': ('main_dso_list.dso_list_chart_scene_v1', 'dso_list'),
     'main_observed.observed_list_info': ('main_observed.observed_list_chart_scene_v1', 'observed_list'),
@@ -96,6 +98,19 @@ def _get_marked_object(context):
     return {'label': label, 'ra': float(ra), 'dec': float(dec)}
 
 
+def _get_trajectory_dates():
+    """Interval from the address (links to the map of a comet can have it), otherwise the next days."""
+    try:
+        date_from, date_to = (datetime.strptime(request.args.get(name, ''), '%d-%m-%Y').date()
+                              for name in ('date_from', 'date_to'))
+        if date_from < date_to:
+            return date_from.isoformat(), date_to.isoformat()
+    except ValueError:
+        pass
+    today = date.today()
+    return today.isoformat(), (today + timedelta(days=_TRAJECTORY_DAYS)).isoformat()
+
+
 def _get_object_scene(context):
     """Return (endpoint, values) of the scene of the object page, None for other pages."""
     if request.endpoint in _MOON_ENDPOINTS:
@@ -112,9 +127,9 @@ def _get_object_scene(context):
             continue
         values = {arg: view_args[arg]}
         if arg in ('comet_id', 'minor_planet_id'):
-            today = date.today()
-            values['traj_from'] = context.get('traj_from') or today.isoformat()
-            values['traj_to'] = context.get('traj_to') or (today + timedelta(days=_TRAJECTORY_DAYS)).isoformat()
+            traj_from, traj_to = _get_trajectory_dates()
+            values['traj_from'] = context.get('traj_from') or traj_from
+            values['traj_to'] = context.get('traj_to') or traj_to
         return endpoint, values
     return None
 
