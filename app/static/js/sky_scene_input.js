@@ -29,6 +29,13 @@
             $(this.canvas).on('pointerup', (e) => this.onPointerUp(e));
             $(this.canvas).on('pointercancel', (e) => this.onPointerCancel(e));
             $(this.canvas).on('pointerleave', (e) => this.onPointerLeave(e));
+            // A tap on an object opens the panel under the finger; the click which the browser
+            // sends after the touch would land in the page of the panel.
+            this.canvas.addEventListener('touchend', (e) => {
+                if (!this.input.swallowTapClick) return;
+                this.input.swallowTapClick = false;
+                if (e.cancelable) e.preventDefault();
+            }, { passive: false });
         } else {
             $(this.canvas).on('mousedown', (e) => {
                 this.keyboardCaptureActive = true;
@@ -302,6 +309,7 @@
 
         const pt = this._clientToCanvasXY(clientX, clientY);
         const hit = this._findSelectableAt(pt.x, pt.y);
+        this.input.swallowTapClick = !!hit;
         this._openSelected(hit ? hit.id : null, this._selectableTarget(hit));
     };
 
@@ -360,6 +368,12 @@
             const cp = this._clientToCanvasXY(p.x, p.y);
             if (this.drawingTool.handlePointerDown(oe, cp.x, cp.y)) return;
         }
+        if (oe.isPrimary) {
+            // The first finger down: forget pointers whose release was never reported,
+            // panning would be taken for a pinch.
+            this.input.activePointers.clear();
+        }
+        this.input.swallowTapClick = false;
         this.input.activePointers.set(oe.pointerId, p);
         this.input.pointerType = oe.pointerType || 'mouse';
         const cnt = this.input.activePointers.size;
