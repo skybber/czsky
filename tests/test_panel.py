@@ -1,13 +1,14 @@
 import json
 import re
 import unittest
+from datetime import date, datetime
 from html import unescape
 from unittest.mock import patch
 
 from app import create_app, db
 from app.commons import panel_map_context
 from app.commons.panel_utils import CHART_COUNTERPARTS, get_panel_url
-from app.models import Constellation, DeepskyObject, Role
+from app.models import Constellation, DeepskyObject, Planet, Role, SessionPlan, SessionPlanItem, SessionPlanItemType, User
 
 
 class PanelTestCase(unittest.TestCase):
@@ -116,6 +117,55 @@ class PanelTestCase(unittest.TestCase):
         for arg, scene in panel_map_context._OBJECT_SCENES.items():
             with self.subTest(scene=scene):
                 self.assertEqual({arg}, arguments(scene))
+
+    def _create_public_plan(self, with_planet=True):
+        user = User(user_name='planner', email='planner@example.com', password='x', confirmed=True)
+        db.session.add(user)
+        db.session.flush()
+        now = datetime(2026, 1, 1)
+        plan = SessionPlan(user_id=user.id, title='Plan', for_date=date(2026, 1, 1), is_public=True, is_archived=False,
+                           is_anonymous=False, notes='', location_position='50.0, 15.0', create_by=user.id,
+                           update_by=user.id, create_date=now, update_date=now)
+        db.session.add(plan)
+        db.session.flush()
+        if with_planet:
+            planet = Planet(int_designation=5, iau_code='jupiter')
+            db.session.add(planet)
+            db.session.flush()
+            db.session.add(SessionPlanItem(session_plan_id=plan.id, item_type=SessionPlanItemType.PLANET, order=1,
+                                           planet_id=planet.id, ra=1.0, dec=0.3, create_date=now, update_date=now))
+        db.session.commit()
+        return plan.id
+
+    def _get_plan_tabs(self, url):
+        menu = re.search(r'<div class="ui icon secondary pointing menu.*?</div>', self._get(url), re.S).group(0)
+        return re.findall(r'href="([^"]*)"', menu)
+
+    def test_session_plan_has_one_tab_with_map(self):
+        plan_id = self._create_public_plan()
+        info = '/session-plan/{}/info'.format(plan_id)
+        self.assertEqual([info + '?embed=panel'], self._get_plan_tabs(info + '?embed=panel'))
+        self.assertEqual([info, '/?panel=' + info], self._get_plan_tabs(info))
+        self.assertEqual(['/?panel=' + info], self._get_plan_tabs('/session-plan/{}/chart'.format(plan_id)))
+
+    def test_session_plan_schedule_has_one_tab_with_map(self):
+        plan_id = self._create_public_plan()
+        plan = db.session.get(SessionPlan, plan_id)
+        plan.is_anonymous = True
+        db.session.commit()
+        with self.client.session_transaction() as session:
+            session['session_plan_id'] = plan_id
+        schedule = '/session-plan/{}/schedule'.format(plan_id)
+        self.assertEqual(['/?panel=/session-plan/{}/info'.format(plan_id), schedule], self._get_plan_tabs(schedule))
+
+    def test_session_plan_chart_opens_detail_of_planet(self):
+        plan_id = self._create_public_plan()
+        html = self._get('/session-plan/{}/chart?splitview=true'.format(plan_id))
+        self.assertRegex(html, r"'/planet/jupiter[^']*embed=fc")
+
+    def test_empty_session_plan_chart_has_no_broken_detail(self):
+        plan_id = self._create_public_plan(with_planet=False)
+        self.assertNotIn("'None'", self._get('/session-plan/{}/chart?splitview=true'.format(plan_id)))
 
     def test_plain_map_in_panel_opens_around_it(self):
         html = self._get('/chart?embed=panel&ra=1.5&dec=0.5&splitview=true')

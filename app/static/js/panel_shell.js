@@ -2,8 +2,6 @@
     // Map home page side of the panel, see panel_page.js for the pages inside it.
     // The address keeps the panel page in the "panel" parameter, so reload and bookmarks work.
 
-    const HOME_URL = '/?embed=panel';
-
     // The address had a position when the page was opened (reload, bookmark): do not move the first view.
     const initialParams = new URLSearchParams(window.location.search);
     let keepView = initialParams.has('ra') || initialParams.has('az');
@@ -27,10 +25,6 @@
 
     window.PanelShell = {
         open: open,
-
-        openHome: function () {
-            return open(HOME_URL);
-        },
 
         openWithoutMap: function () {
             const path = new URLSearchParams(window.location.search).get('panel');

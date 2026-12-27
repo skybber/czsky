@@ -8,24 +8,29 @@
     {% set back_id = request.args.get('back_id') %}
 {% endif %}
 
-{# The schedule takes the whole window, the other pages belong next to the map #}
+{# The schedule takes the whole window, the other pages belong next to the map.
+   "Info" opens the home page map with the plan in its panel; only the info page outside the panel needs "Map" for that. #}
 {% set info_url = url_for('main_sessionplan.session_plan_info', session_plan_id=session_plan.id) %}
 {% set plans_url = url_for('main_sessionplan.session_plans') %}
-{% if type == 'schedule' and not is_panel_request() %}
-    {% set info_url = url_for('main.index', panel=info_url) %}
-    {% set plans_url = url_for('main.index', panel=plans_url) %}
+{% set map_endpoints = [] %}
+{% if not is_panel_request() %}
+    {% set map_url = url_for('main.index', panel=info_url) %}
+    {% if type == 'info' %}
+        {% set map_endpoints = [('main.index', map_url, _('Map'), 'chart')] %}
+    {% else %}
+        {% set info_url = map_url %}
+        {% set plans_url = url_for('main.index', panel=plans_url) %}
+    {% endif %}
 {% endif %}
 
 {% set edit_endpoints = [
     ('main_sessionplan.session_plan_info', info_url, _('Info'), 'info'),
     ('main_sessionplan.session_plan_schedule', url_for('main_sessionplan.session_plan_schedule', session_plan_id=session_plan.id), _('Schedule'), 'schedule'),
-    ('main_sessionplan.session_plan_chart', url_for('main_sessionplan.session_plan_chart', session_plan_id=session_plan.id, splitview='true'), _('Map'), 'chart'),
-] %}
+] + map_endpoints %}
 
 {% set overview_endpoints = [
-    ('main_sessionplan.session_plan_info', url_for('main_sessionplan.session_plan_info', session_plan_id=session_plan.id), _('Info'), 'overview'),
-    ('main_sessionplan.session_plan_chart', url_for('main_sessionplan.session_plan_chart', session_plan_id=session_plan.id), _('Map'), 'chart'),
-] %}
+    ('main_sessionplan.session_plan_info', info_url, _('Info'), 'overview'),
+] + map_endpoints %}
 
 {% set flashes = {
     'error':   get_flashed_messages(category_filter=['form-error']),

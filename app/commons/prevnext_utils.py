@@ -94,6 +94,8 @@ def get_default_chart_iframe_url(obj_item, back, back_id=None):
             return url_for('main_comet.comet_info', comet_id=obj_item.comet.comet_id, back=back, back_id=back_id, embed='fc', allow_back='true')
         if obj_item.minor_planet_id is not None:
             return url_for('main_minor_planet.minor_planet_info', minor_planet_id=obj_item.minor_planet.url_id(), back=back, back_id=back_id, embed='fc', allow_back='true')
+        if getattr(obj_item, 'planet_id', None) is not None:
+            return url_for('main_planet.planet_info', planet_iau_code=obj_item.planet.iau_code, back=back, back_id=back_id, embed='fc', allow_back='true')
     return None
 
 
