@@ -30,7 +30,7 @@
         if (!style) return { mag: { x: 0, y: 0, w: 0, h: 0 }, numeric: { x: 0, y: 0, w: 0, h: 0 } };
         const magSize = this.magScaleWidget.measure(sceneCtx) || { w: 0, h: 0 };
         const numericSize = this.numericMapScaleWidget.measure(sceneCtx) || { w: 0, h: 0 };
-        const y = style.margin || 0;
+        const y = (style.margin || 0) + (sceneCtx.topInset || 0);
         const right = Number(sceneCtx.width) || 0;
         const numericX = right - (style.margin || 0) - (numericSize.w || 0);
         const magX = numericX - this.panelGap - (magSize.w || 0);

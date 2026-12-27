@@ -38,7 +38,7 @@
             window.location.replace(isLocal ? path : '/?menu=true');
         },
 
-        // page: { path, title, isForm, mapContext }
+        // page: { path, title, isForm, isWide, mapContext }
         onPanelLoad: function (page) {
             const params = new URLSearchParams(window.location.search);
             if (page.path === '/') {
@@ -57,7 +57,7 @@
             if (!scene) {
                 return;
             }
-            scene.setPanelAutoWide(page.isForm);
+            scene.setPanelAutoWide(page.isWide);
             // A form belongs to what was open before it, keep that on the map.
             if (!page.isForm) {
                 scene.setSceneContext(page.mapContext, !keepView && !scene.openedFromMap);

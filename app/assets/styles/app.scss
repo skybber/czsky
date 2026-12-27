@@ -609,12 +609,15 @@ table.selectable tr:hover {
     background: #000;
 }
 
+/* Split view: map on the left, object panel on the right. sky_scene_screen_mode.js sets the widths,
+   these are the initial ones; phones keep a strip of the map next to the panel. */
 .fchart-splitview {
     position: fixed !important;
     z-index: 9999;
     top: 0;
-    left: 464px;
+    left: 0;
     width: calc(100% - 464px);
+    min-width: 36px;
     height: 100% !important;
     border: 0 !important;
     max-width: none !important;
@@ -625,20 +628,21 @@ table.selectable tr:hover {
     position: fixed !important;
     z-index: 9999;
     top: 0;
-    left: 0;
+    right: 0;
     height: 100% !important;
     width: 458px;
     border: 0 !important;
-    max-width: none !important;
+    max-width: calc(100% - 42px) !important;
 }
 
 .fchart-iframe-placeholder {
     position: fixed !important;
     z-index: 9998;
     top: 0;
-    left: 0;
+    right: 0;
     height: 100% !important;
     width: 458px;
+    max-width: calc(100% - 42px);
 }
 
 .fchart-iframe-no-mouse {
@@ -649,7 +653,7 @@ table.selectable tr:hover {
     position: fixed !important;
     z-index: 9999;
     top: 0;
-    left: 458px;
+    right: 458px;
     cursor: col-resize;
     background-color: #aaa;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='30'><path d='M2 0 v30 M5 0 v30 M8 0 v30' fill='none' stroke='black'/></svg>");
@@ -658,27 +662,16 @@ table.selectable tr:hover {
     width: 5px;
     height: 100%;
 
+    touch-action: none;
     /* Prevent the browser's built-in drag from interfering */
     -moz-user-select: none;
     -ms-user-select: none;
     user-select: none;
 }
 
-/* Desktop/tablet split view: map on the left, object panel on the right. Mobile keeps the panel on the left. */
-@media only screen and (min-width: 768px) {
-    .fchart-splitview {
-        left: 0;
-    }
-
-    .fchart-iframe,
-    .fchart-iframe-placeholder {
-        left: auto;
-        right: 0;
-    }
-
+@media only screen and (max-width: 499px) {
     .fchart-separator {
-        left: auto;
-        right: 458px;
+        right: calc(100% - 42px);
     }
 }
 
@@ -924,7 +917,8 @@ table.selectable tr:hover {
   display: none !important;
 }
 
-.fchart-narrow-map #top-menu {
+.fchart-narrow-map #top-menu,
+.fchart-narrow-map #right-menu {
   display: none !important;
 }
 

@@ -42,6 +42,26 @@
                 {{ _('Map') }}
             </h3>
             {{ chart_info() }}
+            {% if panel_shell %}
+                {# Covered by the map. The menu is in an iframe, search engines need the links in this page. #}
+                <div class="ui horizontal list" aria-hidden="true">
+                    {% for endpoint, name in [
+                        ('main_constellation.constellations', _('Constellations')),
+                        ('main_deepskyobject.dso_menu', _('Deepsky')),
+                        ('main_deepskyobject.deepskyobjects', _('Deepsky Objects')),
+                        ('main_dso_list.dso_lists_menu', _('Deepsky Lists')),
+                        ('main_double_star.double_stars', _('Double Stars')),
+                        ('main_supernova.supernovae', _('Supernovae')),
+                        ('main_solarsystem.solarsystem_menu', _('Solar System')),
+                        ('main_planet.planets', _('Planets')),
+                        ('main_minor_planet.minor_planets', _('Minor planets')),
+                        ('main_neo.near_earth_asteroids', _('Near-Earth Asteroids')),
+                        ('main_comet.comets', _('Comets')),
+                    ] %}
+                        <a class="item" tabindex="-1" href="{{ url_for(endpoint) }}">{{ name }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
         </div>
     </div>
 

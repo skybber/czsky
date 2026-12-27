@@ -345,7 +345,21 @@
         return fallback;
     };
 
+    // Height covered by the toolbar if it is at the top of the map (phones may have it at the bottom).
+    SkyScene.prototype._updateTopInset = function () {
+        const toolbar = document.getElementById('top-menu');
+        const map = $(this.fchartDiv)[0];
+        this.topInset = 0;
+        if (!toolbar || !map) return;
+        const rect = toolbar.getBoundingClientRect();
+        const top = rect.top - map.getBoundingClientRect().top;
+        if (rect.height > 0 && top < rect.height) {
+            this.topInset = Math.max(Math.round(top + rect.height), 0);
+        }
+    };
+
     SkyScene.prototype.adjustCanvasSize = function () {
+        this._updateTopInset();
         const w = Math.max(Math.floor($(this.fchartDiv).width()), 1);
         const h = Math.max(Math.floor($(this.fchartDiv).height()), 1);
         if (this.canvasMw && (this.canvasMw.width !== w || this.canvasMw.height !== h)) {
@@ -1301,6 +1315,7 @@
     // Fields shared by all renderers for one frame.
     SkyScene.prototype._baseSceneCtx = function (viewState, projection) {
         return {
+            topInset: this.topInset || 0,
             sceneData: this.sceneData,
             meta: this.sceneData.meta || {},
             backCtx: this.backCtx,

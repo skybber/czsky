@@ -43,6 +43,7 @@ class PanelTestCase(unittest.TestCase):
         self.assertIn('panel_shell.js', html)
         self.assertIn('class="fchart-splitview', html)
         self.assertIn("'/?embed=panel'", html)
+        self.assertIn('href="/deepskyobjects"', html)
 
     def test_home_accepts_chart_form_post(self):
         response = self.client.post('/?panel=/comets', data={'splitview': 'true'})

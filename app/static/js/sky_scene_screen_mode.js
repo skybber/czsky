@@ -5,42 +5,37 @@
     // fullscreen hosted in the FullscreenShell iframe wrapper.
 
     SkyScene.prototype._bindScreenModeEvents = function () {
-        $(this.separator).on('mousedown', (e) => {
-            const panelRight = this.isSplitPanelOnRight();
-            const md = {
-                e,
-                firstWidth: this.iframe.offsetWidth,
-                secondLeft: $(this.fchartDiv).offset().left,
-                secondWidth: $(this.fchartDiv).width()
+        this.separator.addEventListener('pointerdown', (e) => {
+            // On phones the panel always takes all the room but a strip of the map.
+            if (e.button !== 0 || this.isPhoneLayout()) return;
+            const startX = e.clientX;
+            const startWidth = this.iframe.offsetWidth;
+
+            // The iframe would swallow the events
+            $(this.iframe).css('pointer-events', 'none');
+            this.separator.setPointerCapture(e.pointerId);
+            e.preventDefault();
+
+            const onMove = (e) => {
+                // Dragging right shrinks the panel and widens the map.
+                this._layoutPanel(this._clampPanelWidth(startWidth - (e.clientX - startX)));
+                this.adjustCanvasSize();
             };
 
-            $(this.iframe).css('pointer-events', 'none');
-
-            $(document).on('mousemove.separator', (e) => {
-                let dx = e.clientX - md.e.clientX;
-
-                if (panelRight) {
-                    // Panel on the right: dragging right shrinks the panel and widens the map.
-                    this._layoutRightPanel(this._clampPanelWidth(md.firstWidth - dx));
-                } else {
-                    dx = Math.min(Math.max(dx, -md.firstWidth), md.secondWidth);
-                    $(this.iframe).width(md.firstWidth + dx);
-                    $(this.separator).css('left', md.firstWidth + dx);
-                    $(this.fchartDiv).css('left', md.secondLeft + dx);
-                    $(this.fchartDiv).width(md.secondWidth - dx);
-                }
-                this.adjustCanvasSize();
-            });
-
-            $(document).on('mouseup.separator', (e) => {
-                $(document).off('mousemove.separator');
-                $(document).off('mouseup.separator');
+            const onEnd = () => {
+                this.separator.removeEventListener('pointermove', onMove);
+                this.separator.removeEventListener('pointerup', onEnd);
+                this.separator.removeEventListener('pointercancel', onEnd);
                 $(this.iframe).css('pointer-events', 'auto');
-                if (panelRight && this.iframe.offsetWidth !== md.firstWidth) {
+                if (this.iframe.offsetWidth !== startWidth) {
                     this._setPanelWidthPreference(this.iframe.offsetWidth);
                 }
                 this.requestDraw();
-            });
+            };
+
+            this.separator.addEventListener('pointermove', onMove);
+            this.separator.addEventListener('pointerup', onEnd);
+            this.separator.addEventListener('pointercancel', onEnd);
         });
     };
 
@@ -116,18 +111,21 @@
         this.basePageDormant = false;
     };
 
-    // Desktop/tablet: object panel on the right, map on the left. Mobile keeps the panel on the left.
-    const SPLIT_PANEL_RIGHT_MIN_WIDTH = 768;
+    // The object panel is on the right, the map on the left.
+    const PHONE_MAX_WIDTH = 768;
 
-    SkyScene.prototype.isSplitPanelOnRight = function () {
-        return $(window).width() >= SPLIT_PANEL_RIGHT_MIN_WIDTH;
+    SkyScene.prototype.isPhoneLayout = function () {
+        return $(window).width() < PHONE_MAX_WIDTH;
     };
 
-    // Width of the right panel: 'narrow', 'wide', 'full' or pixels after dragging the separator.
+    // Width of the panel: 'narrow', 'wide', 'full' or pixels after dragging the separator.
     const PANEL_WIDTH_KEY = 'chartPanelWidth';
     const PANEL_NARROW_PX = 458;
     const PANEL_MIN_PX = 320;
-    const PANEL_WIDE_RATIO = 0.6;
+    // Just above the 768px breakpoint, so that the tables show more columns.
+    const PANEL_WIDE_PX = 800;
+    // Smaller windows keep a usable part of the map.
+    const PANEL_WIDE_MAX_RATIO = 0.6;
     const SEPARATOR_PX = 6;
     // Strip of the map kept next to the full panel, it holds the panel buttons.
     const MAP_STRIP_PX = 36;
@@ -144,7 +142,7 @@
     SkyScene.prototype._panelWidthPx = function (preference) {
         const windowWidth = $(window).width();
         if (preference === 'full') return this._clampPanelWidth(windowWidth);
-        if (preference === 'wide') return this._clampPanelWidth(Math.max(windowWidth * PANEL_WIDE_RATIO, PANEL_NARROW_PX));
+        if (preference === 'wide') return this._clampPanelWidth(Math.max(Math.min(PANEL_WIDE_PX, windowWidth * PANEL_WIDE_MAX_RATIO), PANEL_NARROW_PX));
         const px = Number(preference);
         return this._clampPanelWidth(Number.isFinite(px) && px > 0 ? px : PANEL_NARROW_PX);
     };
@@ -188,7 +186,6 @@
 
     // Returns false if the panel is already at its smallest step (caller hides it).
     SkyScene.prototype.narrowPanel = function () {
-        if (!this.isSplitPanelOnRight()) return false;
         const current = this.iframe.offsetWidth;
         if (current > this._panelWidthPx('wide')) {
             this._setPanelWidthPreference('wide');
@@ -201,7 +198,7 @@
         return true;
     };
 
-    SkyScene.prototype._layoutRightPanel = function (iframeWidth) {
+    SkyScene.prototype._layoutPanel = function (iframeWidth) {
         const panelWidth = iframeWidth + SEPARATOR_PX;
         const mapWidth = $(window).width() - panelWidth;
         $(this.iframe).css({ left: 'auto', right: 0, width: iframeWidth });
@@ -224,27 +221,13 @@
     };
 
     SkyScene.prototype.setSplitViewPosition = function () {
-        const $iframe = $(this.iframe);
-        const $separator = $(this.separator);
-        if (this.isSplitPanelOnRight()) {
-            const preferred = this._panelWidthPx(this._getPanelWidthPreference());
-            $separator.show();
-            this._layoutRightPanel(this.panelAutoWide ? Math.max(preferred, this._panelWidthPx('wide')) : preferred);
+        $(this.separator).show();
+        if (this.isPhoneLayout()) {
+            this._layoutPanel(this._panelWidthPx('narrow'));
             return;
         }
-        $(this.fchartDiv).removeClass('fchart-no-search fchart-no-fullscreen fchart-narrow-map');
-        const minWindow = 458 + 36;
-        if ($(window).width() < minWindow) {
-            $iframe.width(Math.max($(window).width() - 36, 120));
-            $separator.hide();
-        } else {
-            $iframe.width(458);
-            $separator.show();
-        }
-        const panelWidth = $iframe.width() + SEPARATOR_PX;
-        $iframe.css({ left: '', right: '' });
-        $separator.css({ left: '', right: '' });
-        $(this.fchartDiv).css({ left: panelWidth, width: 'calc(100% - ' + panelWidth + 'px)' });
+        const preferred = this._panelWidthPx(this._getPanelWidthPreference());
+        this._layoutPanel(this.panelAutoWide ? Math.max(preferred, this._panelWidthPx('wide')) : preferred);
     };
 
     SkyScene.prototype.applyScreenMode = function () {
@@ -401,7 +384,7 @@
             this.panelObject = { id: selected, target: target || null };
             $(this.iframe).attr('src', url);
         } else if (this.isInFullScreen()) {
-            const url = this.searchUrl.replace('__SEARCH__', encodeURIComponent(selected)) + '&embed=fc';
+            const url = this.searchUrl.replace('__SEARCH__', encodeURIComponent(selected)) + '&embed=' + (window.PanelShell ? this.embed : 'fc');
             this.panelObject = { id: selected, target: target || null };
             $(this.iframe).attr('src', url);
             this.toggleSplitView();

@@ -137,7 +137,7 @@
             ) + pad * 2);
             const h = lineH * 3 + pad * 2;
             const x0 = margin;
-            const y0 = margin;
+            const y0 = margin + (sceneCtx.topInset || 0);
 
             ctx.fillStyle = panelStyle.bg;
             ctx.fillRect(x0, y0, w, h);

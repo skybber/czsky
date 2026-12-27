@@ -6,8 +6,9 @@
     // Two tables side by side, not usable in the panel.
     const FULL_PAGE_PATH = /^\/session-plan\/[^/]+\/schedule$/;
 
-    // Forms and editors, the panel gets wider for them.
-    const WIDE_PAGE_PATH = /^\/new-|\/(items-)?edit$/;
+    // The panel gets wider for forms and for long texts with pictures.
+    const TEXT_PAGE_PATH = /^\/constellation\/[^/]+/;
+    const FORM_PATH = /^\/new-|\/(items-)?edit$/;
 
     const script = document.currentScript;
     // What the map shows for this page, see app/commons/panel_map_context.py
@@ -58,7 +59,8 @@
     shell.onPanelLoad({
         path: withoutEmbed(window.location),
         title: document.title,
-        isForm: WIDE_PAGE_PATH.test(window.location.pathname),
+        isForm: FORM_PATH.test(window.location.pathname),
+        isWide: FORM_PATH.test(window.location.pathname) || TEXT_PAGE_PATH.test(window.location.pathname),
         mapContext: mapContext,
     });
 
