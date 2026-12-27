@@ -20,14 +20,14 @@
                 </a>
             </div>
 
-            <form action="{{ url_for('main_sessionplan.session_plans') }}" method="post" name="search" class="ui stackable menu">
+            <form action="{{ url_for('main_sessionplan.session_plans') }}" method="post" name="search" class="ui menu czsky-filter-row">
                 <div class="ui item">
                     {{ search_form.status(class='ui dropdown button',onchange='this.form.submit()') }}
                     <div class="top right aligned floating ui label">{{ _('Status') }}</div>
                 </div>
-                <div class="ui right search item mobile hidden panel-wide-window">
+                <div class="ui right search item">
                     <div class="ui action input">
-                        {{ search_form.hidden_tag() }}{{ search_form.q(size=20) }}
+                        {{ search_form.hidden_tag() }}{{ search_form.q(size=12) }}
                         <button class="ui icon button">
                             <i class="search icon"></i>
                         </button>

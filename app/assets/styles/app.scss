@@ -951,3 +951,50 @@ table.selectable tr:hover {
 .panel-page .pointing.menu:not(:has(> a.item:not([href*="/chart?"]) ~ a.item:not([href*="/chart?"]))) {
   display: none !important;
 }
+
+// Columns narrowed for tablets ("fourteen wide tablet") would leave empty sides in the wide panel.
+@media only screen and (min-width: 768px) and (max-width: 991px) {
+  .panel-page > .ui.stackable.grid.container > .column:not(.row) {
+    width: 100% !important;
+  }
+}
+
+// Nested grids (menu tiles) reach over the column padding, which is only 12px in the panel.
+.panel-page > .ui.stackable.grid.container > .column > .ui.grid {
+  margin-left: -12px !important;
+  margin-right: -12px !important;
+}
+
+// Filter with a single dropdown and a search, always in one row: the search takes what is left.
+.czsky-filter-row > .search.item {
+  flex: 0 1 auto;
+  min-width: 0;
+
+  .input {
+    min-width: 0;
+  }
+
+  .input > input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media only screen and (max-width: 767px) {
+  .czsky-filter-row > .item > .ui.dropdown {
+    min-width: 0;
+    width: 9.5em;
+  }
+
+  .czsky-filter-row > .search.item {
+    flex: 1 1 0;
+  }
+
+  .czsky-filter-row > .search.item .input {
+    width: 100%;
+  }
+
+  .czsky-filter-row > .search.item .input > input {
+    width: 0;
+  }
+}
