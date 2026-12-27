@@ -1,12 +1,8 @@
 (function () {
-    const U = window.SkySceneUtils;
-
     // Scene context: a list or an object shown by the map instead of its own scene, switched at
     // runtime by the page in the side panel (see app/commons/panel_map_context.py). Contexts differ
     // in the path and a few parameters of the scene URL, the chart parameters stay.
 
-    // Part of the field from its center in which an object counts as visible.
-    const VISIBLE_FIELD_PART = 0.4;
     const MAX_FAILURES = 2;
 
     function parse(url) {
@@ -41,11 +37,16 @@
         return result.pathname + result.search;
     };
 
-    // focus: move the view to the context's object unless it is already visible.
+    // Identifies what the context shows; tabs of one object share it.
+    function contextKey(context) {
+        return context ? parse(context.scene).pathname + '|' + JSON.stringify(context.object || null) : '';
+    }
+
+    // focus: center the view on the context's object, unless the object is already the shown one.
     SkyScene.prototype.setSceneContext = function (context, focus) {
         context = context || null;
         const previousUrl = this.sceneUrl;
-        const previousObject = JSON.stringify(this.sceneContext && this.sceneContext.object || null);
+        const isChanged = contextKey(context) !== contextKey(this.sceneContext);
         this.sceneContext = context;
         this.sceneContextFailures = 0;
         this.sceneUrl = this._withSceneContext(this.sceneUrl);
@@ -57,37 +58,26 @@
 
         this.pinnedHighlight = context && context.object
             ? this._buildPinnedHighlight(context.object.label, context.object) : null;
-        this.contextFocusPending = !!(focus && context && context.isObject);
+        this.contextFocusPending = !!(focus && isChanged && context && context.isObject);
         this.contextTarget = null;
         this.hasObject = false;
-        if (context && context.object) {
-            this._setContextTarget(context.object);
-        }
-        if (this.sceneUrl !== previousUrl || previousObject !== JSON.stringify(context && context.object || null)) {
+        // Centering loads the scene as well
+        const isCentered = !!(context && context.object) && this._setContextTarget(context.object);
+        if (!isCentered && (isChanged || this.sceneUrl !== previousUrl)) {
             this.forceReloadImage();
         }
     };
 
+    // Returns true if the view was centered on the target.
     SkyScene.prototype._setContextTarget = function (target) {
         this.contextTarget = { ra: target.ra, dec: target.dec };
         this.obj_ra = target.ra;
         this.obj_dec = target.dec;
         this.hasObject = true;
-        if (this.contextFocusPending) {
-            this.contextFocusPending = false;
-            if (!this._isTargetVisible(target)) {
-                this._centerOnTarget(this.contextTarget, false);
-            }
-        }
-    };
-
-    SkyScene.prototype._isTargetVisible = function (target) {
-        const center = this._viewCenterToEquatorial(this.viewCenter.phi, this.viewCenter.theta);
-        if (!center) return true;
-        const cos = Math.sin(center.dec) * Math.sin(target.dec)
-            + Math.cos(center.dec) * Math.cos(target.dec) * Math.cos(center.ra - target.ra);
-        const distance = Math.acos(U.clamp(cos, -1, 1)) * 180 / Math.PI;
-        return distance < this.fieldSizes[this.fldSizeIndex] * VISIBLE_FIELD_PART;
+        if (!this.contextFocusPending) return false;
+        this.contextFocusPending = false;
+        this._centerOnTarget(this.contextTarget, true);
+        return true;
     };
 
     // Called with every loaded scene before it is drawn.
