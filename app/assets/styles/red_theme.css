@@ -219,3 +219,8 @@ a.ui.label:hover,a.ui.labels .label:hover{background-color:#675050!important;col
 .ui.table thead tr.group-header th:nth-child(3){background:#492c2c!important}
 .ui.table thead tr.group-header th:nth-child(4){background:#503131!important}
 .ui.table thead tr.group-header th:nth-child(5){background:#573636!important}
+
+/* Page loading in the side panel, no green light at night */
+#panel-loading-stripe::after {
+    background: #be3e3e;
+}
