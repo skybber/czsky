@@ -40,10 +40,40 @@
         return;
     }
 
+    // The page is put together by scripts and its icons are a font. Show it when it is finished,
+    // not step by step; MAX_* are for slow connections and broken pages.
+    const MAX_FONT_WAIT_MS = 1000;
+    const MAX_HIDDEN_MS = 4000;
+
+    function revealWhenReady(onReady) {
+        const root = document.documentElement;
+        let isDone = false;
+        const reveal = function () {
+            if (isDone) return;
+            isDone = true;
+            root.classList.remove('panel-loading');
+            onReady();
+        };
+        root.classList.add('panel-loading');
+        setTimeout(reveal, MAX_HIDDEN_MS);
+        document.addEventListener('DOMContentLoaded', function () {
+            const fonts = document.fonts
+                ? Promise.all(['Icons', 'brand-icons', 'Inter'].map((name) => document.fonts.load('1em ' + name))).catch(() => null)
+                : Promise.resolve();
+            const timeout = new Promise((resolve) => setTimeout(resolve, MAX_FONT_WAIT_MS));
+            Promise.race([fonts, timeout]).then(() => setTimeout(reveal, 0));
+        });
+    }
+
+    const isPanelFrame = !!window.frameElement && window.frameElement.id === 'fcIframe';
     const shell = findShell();
+    if (isPanelFrame) {
+        revealWhenReady(() => shell && shell.setLoading(false));
+    }
     if (!shell) {
         return;
     }
+    window.addEventListener('beforeunload', () => shell.setLoading(true));
 
     if (FULL_PAGE_PATH.test(window.location.pathname)) {
         const navigation = window.parent.performance.getEntriesByType('navigation')[0];

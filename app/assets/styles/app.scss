@@ -1003,3 +1003,32 @@ table.selectable tr:hover {
     width: 0;
   }
 }
+
+// Page of the panel which is not finished yet, see static/js/panel_page.js. The background stays.
+.panel-loading > body {
+  opacity: 0;
+}
+
+#panel-loading-stripe {
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+
+  &::after {
+    content: "";
+    display: block;
+    width: 30%;
+    height: 100%;
+    background: #87ab63;
+    animation: panel-loading-stripe 1s ease-in-out infinite;
+  }
+}
+
+@keyframes panel-loading-stripe {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}

@@ -23,8 +23,31 @@
         return true;
     }
 
+    // A download announces leaving the page as well, but nothing is loaded into the panel then.
+    const MAX_LOADING_MS = 8000;
+    let loadingTimer = null;
+
     window.PanelShell = {
         open: open,
+
+        // Progress stripe at the top of the panel; the pages show themselves when they are finished.
+        setLoading: function (isLoading) {
+            const frame = panelFrame();
+            let stripe = document.getElementById('panel-loading-stripe');
+            clearTimeout(loadingTimer);
+            if (!isLoading || !frame) {
+                if (stripe) stripe.style.display = 'none';
+                return;
+            }
+            if (!stripe) {
+                stripe = document.createElement('div');
+                stripe.id = 'panel-loading-stripe';
+                frame.parentNode.appendChild(stripe);
+            }
+            stripe.style.width = frame.offsetWidth + 'px';
+            stripe.style.display = 'block';
+            loadingTimer = setTimeout(() => window.PanelShell.setLoading(false), MAX_LOADING_MS);
+        },
 
         openWithoutMap: function () {
             const params = new URLSearchParams(window.location.search);
