@@ -1157,6 +1157,13 @@
     // Regular embedded iframe panel (left/middle panel), not the real fullscreen shell iframe.
     const isInEmbeddedIframePanel = FullscreenShell.isEmbeddedPanel();
 
+    // Shows controls hidden by an inline style. Not jQuery show(): for a control hidden by a stylesheet
+    // at the moment (e.g. the toolbar of a map narrowed by the panel) it would set display: block,
+    // which breaks the layout once the control appears again.
+    function showControls(selector) {
+        $(selector).css('display', '');
+    }
+
     function applyEmbeddedIframePanelUi() {
         if (!isInEmbeddedIframePanel) {
             return;
@@ -1674,15 +1681,15 @@
             $('#splitview').val(splitView);
 
             if (splitView) {
-                $("#bhideleftpanel").show();
+                showControls("#bhideleftpanel");
                 $("#bshowleftpanel1, #bshowleftpanel2").hide();
-                $("#top-menu, #right-menu, #isearch, #isearch2, #bhome").show();
-                $("#bback, #bdetail").show();
+                showControls("#top-menu, #right-menu, #isearch, #isearch2, #bhome");
+                showControls("#bback, #bdetail");
             } else {
-                $("#top-menu, #right-menu").show();
+                showControls("#top-menu, #right-menu");
                 if (fullScreen) {
-                    $("#bshowleftpanel1, #bshowleftpanel2, #isearch, #isearch2, #bhome").show();
-                    $("#bback, #bdetail").show();
+                    showControls("#bshowleftpanel1, #bshowleftpanel2, #isearch, #isearch2, #bhome");
+                    showControls("#bback, #bdetail");
                     $("#bhideleftpanel").hide();
                 } else {
                     $("#bshowleftpanel1, #bshowleftpanel2, #bhideleftpanel, #isearch2").hide();
@@ -2006,16 +2013,16 @@
     adjustAladinVisibility();
 
     if ({{ 'true' if chart_form.fullscreen.data == 'true' or chart_form.splitview.data == 'true' else 'false' }}) {
-        $("#isearch, #isearch2, #bhome, #bback, #bdetail").show();
+        showControls("#isearch, #isearch2, #bhome, #bback, #bdetail");
     }
 
     if ({{ 'true' if chart_form.splitview.data == 'true' else 'false' }}) {
-        $("#bhideleftpanel").show();
+        showControls("#bhideleftpanel");
     }
 
     if ({{ 'true' if chart_form.fullscreen.data == 'true' else 'false' }}) {
-        $("#bshowleftpanel1").show();
-        $("#bshowleftpanel2").show();
+        showControls("#bshowleftpanel1");
+        showControls("#bshowleftpanel2");
     }
 
     applyEmbeddedIframePanelUi();
