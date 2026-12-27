@@ -1,7 +1,11 @@
+import json
+import re
 import unittest
+from html import unescape
 from unittest.mock import patch
 
 from app import create_app, db
+from app.commons import panel_map_context
 from app.commons.panel_utils import CHART_COUNTERPARTS, get_panel_url
 from app.models import Constellation, DeepskyObject, Role
 
@@ -65,12 +69,52 @@ class PanelTestCase(unittest.TestCase):
         self.assertEqual(302, response.status_code)
         self.assertEqual('/deepskyobject/NGC224/info?back=wishlist&embed=panel', response.location)
 
-    def test_detail_in_panel_has_back_navigation_and_pin(self):
+    def test_detail_in_panel_has_back_navigation(self):
         with patch('app.main.catalogue.deepskyobject_views.create_navigation_wrappers', return_value=(None, None, None)):
             html = self._get('/deepskyobject/NGC224/info?embed=panel')
-        self.assertIn('id="bpin"', html)
-        self.assertIn('pinPanelObject(', html)
         self.assertRegex(html, r'href="/deepskyobjects\?[^"]*embed=panel["#]')
+
+    def _get_map_context(self, url):
+        with patch('app.main.catalogue.deepskyobject_views.create_navigation_wrappers', return_value=(None, None, None)):
+            html = self._get(url)
+        return json.loads(unescape(re.search(r"data-map-context='([^']*)'", html).group(1)))
+
+    def test_map_context_of_object(self):
+        context = self._get_map_context('/deepskyobject/NGC224/info?embed=panel')
+        self.assertEqual('/deepskyobject/NGC224/chart/scene-v1', context['scene'])
+        self.assertEqual('/deepskyobject/NGC224/chart-pdf', context['pdf'])
+        self.assertTrue(context['isObject'])
+
+    def test_map_context_of_object_opened_from_list_keeps_list(self):
+        context = self._get_map_context('/deepskyobject/NGC224/info?embed=panel&back=dso_list&back_id=6')
+        self.assertEqual('/dso-list/6/chart/scene-v1', context['scene'])
+        self.assertEqual('back=dso_list&back_id=6', context['search'])
+        self.assertEqual({'label': 'NGC 224', 'ra': 0.18, 'dec': 0.72}, context['object'])
+
+    def test_map_context_without_list_id_is_the_object(self):
+        context = self._get_map_context('/deepskyobject/NGC224/info?embed=panel&back=dso_list')
+        self.assertEqual('/deepskyobject/NGC224/chart/scene-v1', context['scene'])
+
+    def test_map_context_of_list_and_menu(self):
+        self.assertEqual('/comets/chart/scene-v1', self._get_map_context('/comets?embed=panel')['scene'])
+        self.assertIsNone(self._get_map_context('/dso-menu?embed=panel'))
+
+    def test_map_context_only_in_panel(self):
+        self.assertNotIn('data-map-context', self._get('/dso-menu'))
+
+    def test_map_context_scenes_exist_with_page_arguments(self):
+        def arguments(endpoint):
+            return set().union(*(rule.arguments for rule in self.app.url_map.iter_rules(endpoint)))
+
+        for page, (scene, _) in panel_map_context._LIST_PAGES.items():
+            with self.subTest(page=page):
+                self.assertEqual(arguments(page), arguments(scene))
+        for scene, id_arg in panel_map_context._BACK_LISTS.values():
+            with self.subTest(scene=scene):
+                self.assertEqual({id_arg} if id_arg else set(), arguments(scene))
+        for arg, scene in panel_map_context._OBJECT_SCENES.items():
+            with self.subTest(scene=scene):
+                self.assertEqual({arg}, arguments(scene))
 
     def test_plain_map_in_panel_opens_around_it(self):
         html = self._get('/chart?embed=panel&ra=1.5&dec=0.5&splitview=true')

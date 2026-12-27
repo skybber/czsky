@@ -92,3 +92,5 @@ def register_panel(app):
     app.url_defaults(_add_panel_embed)
     app.before_request(_replace_chart_in_panel)
     app.add_template_global(is_panel_request, 'is_panel_request')
+    from app.commons.panel_map_context import panel_map_context
+    app.add_template_global(panel_map_context, 'panel_map_context')

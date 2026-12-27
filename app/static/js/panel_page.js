@@ -9,6 +9,10 @@
     // Forms and editors, the panel gets wider for them.
     const WIDE_PAGE_PATH = /^\/new-|\/(items-)?edit$/;
 
+    const script = document.currentScript;
+    // What the map shows for this page, see app/commons/panel_map_context.py
+    const mapContext = JSON.parse(script.dataset.mapContext || 'null');
+
     function withoutEmbed(loc) {
         const params = new URLSearchParams(loc.search);
         params.delete('embed');
@@ -51,18 +55,33 @@
         return;
     }
 
-    shell.onPanelLoad(withoutEmbed(window.location), document.title, WIDE_PAGE_PATH.test(window.location.pathname));
+    shell.onPanelLoad({
+        path: withoutEmbed(window.location),
+        title: document.title,
+        isForm: WIDE_PAGE_PATH.test(window.location.pathname),
+        mapContext: mapContext,
+    });
 
-    // Centers the map on the object shown in the panel; ra and dec in radians.
-    window.pinPanelObject = function (label, ra, dec) {
-        shell.pinObject(label, ra, dec);
-    };
+    // Button centering the map on the object of the page.
+    function addPinButton() {
+        const title = document.querySelector('.ui.breadcrumb .active.section:last-of-type');
+        if (!title || document.getElementById('bpin')) {
+            return;
+        }
+        $('<a id="bpin" class="ui basic circular icon compact button" data-variation="mini" data-inverted="" data-position="bottom left"><i class="crosshairs icon"></i></a>')
+            .attr('data-tooltip', script.dataset.pinTitle)
+            .on('click', () => shell.centerObject())
+            .insertAfter(title);
+    }
 
     document.addEventListener('DOMContentLoaded', function () {
         // The narrow panel gets the phone layout; what depends on the window size is corrected here.
         if (window.parent.innerWidth >= 768) {
             $('.panel-wide-window').removeClass('mobile tablet computer only hidden');
             $('.panel-small-window').hide();
+        }
+        if (mapContext && mapContext.isObject) {
+            addPinButton();
         }
     });
 

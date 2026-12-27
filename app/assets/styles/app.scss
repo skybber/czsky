@@ -947,3 +947,13 @@ table.selectable tr:hover {
     width: 130px !important;
   }
 }
+
+// The map next to the panel shows the list or the object itself, no separate map tab is needed.
+.panel-page .pointing.menu > a.item[href*="/chart?"] {
+  display: none !important;
+}
+
+// A single remaining tab has nothing to switch to.
+.panel-page .pointing.menu:not(:has(> a.item:not([href*="/chart?"]) ~ a.item:not([href*="/chart?"]))) {
+  display: none !important;
+}

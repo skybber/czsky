@@ -370,7 +370,7 @@
                         {{ double_star.get_common_name() }}{{ (' - ' + double_star.components) if double_star.components and embed != 'fc' else '' }}
                     </div>
                 </div>
-                {% if embed == 'fc' or (embed == 'panel' and double_star.ra_first is not none and double_star.dec_first is not none) %}
+                {% if embed == 'fc' %}
                     <a id="bpin" class="ui basic circular icon compact button" style="margin-left: 4px;" data-tooltip="{{ _('Pin object') }}" data-variation="mini" data-inverted="" data-position="bottom left">
                         <i class="crosshairs icon"></i>
                     </a>
@@ -411,11 +411,6 @@
     </div>
 
     <script type="text/javascript">
-        {% if embed == 'panel' and double_star.ra_first is not none and double_star.dec_first is not none %}
-            $('#bpin').click(function() {
-                pinPanelObject({{ double_star.get_common_name() | tojson }}, {{ double_star.ra_first }}, {{ double_star.dec_first }});
-            });
-        {% endif %}
         {% if embed == 'fc' %}
             {% if prev_wrap %}
                 $('#bprev' ).click(function() {

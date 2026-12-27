@@ -781,7 +781,7 @@
         }
 
         if (sceneUrl) {
-            this.sceneUrl = sceneUrl;
+            this.sceneUrl = this._withSceneContext(sceneUrl);
         }
         this.forceReloadImage();
     };
@@ -813,21 +813,25 @@
             this._replacePagePath(pageUrl);
         }
         if (this.panelObject) {
-            // Same cross as the server's build_cross_highlight for the chart object.
-            this.pinnedHighlight = {
-                shape: 'cross',
-                id: this.panelObject.id,
-                label: this.panelObject.id,
-                ra: target.ra,
-                dec: target.dec,
-                size: 1.0,
-                line_width: 0.39,
-                color: this.theme === 'night' ? [1.0, 0.2, 0.05] : [0.0, 0.5, 0.0],
-            };
+            this.pinnedHighlight = this._buildPinnedHighlight(this.panelObject.id, target);
             this._applyPinnedHighlight();
         }
         this.centerObjectInFov();
         return true;
+    };
+
+    // Same cross as the server's build_cross_highlight for the chart object.
+    SkyScene.prototype._buildPinnedHighlight = function (label, target) {
+        return {
+            shape: 'cross',
+            id: label,
+            label: label,
+            ra: target.ra,
+            dec: target.dec,
+            size: 1.0,
+            line_width: 0.39,
+            color: this.theme === 'night' ? [1.0, 0.2, 0.05] : [0.0, 0.5, 0.0],
+        };
     };
 
     // The scene comes from the chart page's endpoint, which marks the page's own object with the
@@ -1029,6 +1033,7 @@
             if (epoch !== this.sceneRequestEpoch) return;
             this.sceneData = data;
             this.trajectoryLoader.handleScene(data);
+            this._applySceneContext(data);
             this._applyPinnedHighlight();
             this.mwSelectionRevision += 1;
             if (!this.zoomAnim && data && data.meta && Number.isFinite(data.meta.maglim)) {
@@ -1064,6 +1069,8 @@
             this.isReloadingImage = false;
         }).fail(() => {
             this.isReloadingImage = false;
+            if (epoch !== this.sceneRequestEpoch) return;
+            this._handleSceneContextFailure();
             // Retry once after 600 ms – Chrome mobile can abort XHR during split view transition
             if (!this._sceneRetryTimer) {
                 this._sceneRetryTimer = setTimeout(() => {

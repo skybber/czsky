@@ -507,7 +507,7 @@
                     <div class="active section">
                         {{ dso.denormalized_name() }}
                     </div>
-                    {% if embed == 'fc' or (embed == 'panel' and dso.ra is not none and dso.dec is not none) %}
+                    {% if embed == 'fc' %}
                         <a id="bpin" class="ui basic circular icon compact button" data-tooltip="{{ _('Pin object') }}" data-variation="mini" data-inverted="" data-position="bottom left">
                             <i class="crosshairs icon"></i>
                         </a>
@@ -552,11 +552,6 @@
         </div>
     </div>
     <script type="text/javascript">
-        {% if embed == 'panel' and dso.ra is not none and dso.dec is not none %}
-            $('#bpin').click(function() {
-                pinPanelObject({{ dso.denormalized_name() | tojson }}, {{ dso.ra }}, {{ dso.dec }});
-            });
-        {% endif %}
         {% if embed == 'fc' %}
             {% if prev_wrap %}
                 $('#bprev' ).click(function() {

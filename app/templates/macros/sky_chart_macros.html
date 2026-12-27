@@ -1143,6 +1143,7 @@
 <script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene_perf.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene_screen_mode.js') }}"></script>
+<script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene_context.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene_input.js') }}"></script>
 <script type="text/javascript" src="{{ url_for('static', filename='js/sky_scene_drawings.js') }}"></script>
 
@@ -1808,9 +1809,9 @@
 
     function getChartPdfUrl() {
         if (isEquatorial) {
-            return addCommonChartUrlParams(chartPdfUrl, "ra=_RA_&dec=_DEC_&fsz=_FSZ_&dt=_DATE_TIME_");
+            return addCommonChartUrlParams(skyScene.contextPdfUrl(chartPdfUrl), "ra=_RA_&dec=_DEC_&fsz=_FSZ_&dt=_DATE_TIME_");
         } else {
-            return addCommonChartUrlParams(chartPdfUrl, "alt=_ALT_&az=_AZ_&fsz=_FSZ_&dt=_DATE_TIME_");
+            return addCommonChartUrlParams(skyScene.contextPdfUrl(chartPdfUrl), "alt=_ALT_&az=_AZ_&fsz=_FSZ_&dt=_DATE_TIME_");
         }
     }
 

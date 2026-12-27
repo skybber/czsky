@@ -395,6 +395,7 @@
     // target: position (ra/dec) of the selected object if known, used by the panel's pin button.
     SkyScene.prototype._openSelected = function (selected, target) {
         if (!selected) return;
+        this.openedFromMap = true;
         if (this.isInSplitView()) {
             const url = this.searchUrl.replace('__SEARCH__', encodeURIComponent(selected)) + '&embed=' + this.embed;
             this.panelObject = { id: selected, target: target || null };

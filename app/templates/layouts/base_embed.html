@@ -6,10 +6,10 @@
         {% include 'partials/_head.html' %}
         {# Any templates that extend this template can set custom_head_tags to add scripts to their page #}
         {% block custom_head_tags %}{% endblock %}
-        <script type="text/javascript" src="{{ url_for('static', filename='js/panel_page.js') }}"></script>
+        <script type="text/javascript" src="{{ url_for('static', filename='js/panel_page.js') }}"{% if is_panel_request() %} data-map-context='{{ panel_map_context() | tojson }}' data-pin-title="{{ _('Pin object') }}"{% endif %}></script>
         <script type="text/javascript" src="{{ url_for('static', filename='js/filter_menu.js') }}" data-title="{{ _('Filters') }}"></script>
     </head>
-    <body class="embedded-page" style="margin-top: 8px;">
+    <body class="embedded-page{% if is_panel_request() %} panel-page{% endif %}" style="margin-top: 8px;">
         <script type=text/javascript>
             function appendScreenWidthToUrl(url) {
                 let sep = url.includes('?') ? "&" : "?";

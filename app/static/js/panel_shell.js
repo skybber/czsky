@@ -4,6 +4,10 @@
 
     const HOME_URL = '/?embed=panel';
 
+    // The address had a position when the page was opened (reload, bookmark): do not move the first view.
+    const initialParams = new URLSearchParams(window.location.search);
+    let keepView = initialParams.has('ra') || initialParams.has('az');
+
     function panelFrame() {
         return document.getElementById('fcIframe');
     }
@@ -34,31 +38,36 @@
             window.location.replace(isLocal ? path : '/?menu=true');
         },
 
-        onPanelLoad: function (path, title, needsWidePanel) {
+        // page: { path, title, isForm, mapContext }
+        onPanelLoad: function (page) {
             const params = new URLSearchParams(window.location.search);
-            if (path === '/') {
+            if (page.path === '/') {
                 params.delete('panel');
             } else {
-                params.set('panel', path);
+                params.set('panel', page.path);
             }
             const qs = params.toString();
             history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
-            if (title) {
-                document.title = title;
+            if (page.title) {
+                document.title = page.title;
             }
             FullscreenShell.notifyUrl();
-            if (window.skyScene) {
-                window.skyScene.setPanelAutoWide(needsWidePanel);
-            }
-        },
 
-        pinObject: function (label, ra, dec) {
             const scene = window.skyScene;
             if (!scene) {
                 return;
             }
-            scene.panelObject = { id: label, target: { ra: ra, dec: dec } };
-            scene.centerOnPanelObject(null);
+            scene.setPanelAutoWide(page.isForm);
+            // A form belongs to what was open before it, keep that on the map.
+            if (!page.isForm) {
+                scene.setSceneContext(page.mapContext, !keepView && !scene.openedFromMap);
+            }
+            keepView = false;
+            scene.openedFromMap = false;
+        },
+
+        centerObject: function () {
+            return !!window.skyScene && window.skyScene.centerOnContextObject();
         },
     };
 })();
