@@ -828,3 +828,122 @@ table.selectable tr:hover {
   padding-bottom: 0.3em;
   font-size: 0.85em;
 }
+
+/* Filter row above the lists, see static/js/filter_menu.js */
+.czsky-filter-toggle.item,
+.czsky-filter-chips {
+  display: none !important;
+}
+
+.ui.menu.czsky-filter-menu {
+  flex-wrap: wrap;
+}
+
+@media only screen and (max-width: 767px) {
+  .czsky-filter-menu > .czsky-filter-toggle.item {
+    display: flex !important;
+    cursor: pointer;
+  }
+
+  .czsky-filter-toggle > .label {
+    margin-left: 0.6em !important;
+  }
+
+  .ui.menu.czsky-filter-menu > .search.item {
+    flex: 1 1 0;
+    min-width: 0;
+    order: 1;
+    margin-left: 0 !important;
+  }
+
+  .czsky-filter-menu > .search.item .input {
+    width: 100%;
+  }
+
+  .czsky-filter-menu > .search.item .input > input {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 0 !important;
+  }
+
+  .ui.menu.czsky-filter-menu > .czsky-filter-item.item {
+    display: none !important;
+    flex: 0 0 100%;
+    order: 2;
+    justify-content: flex-end;
+    border-top: 1px solid var(--czsky-dashboard-tile-border);
+  }
+
+  .ui.menu.czsky-filter-menu.czsky-filter-open > .czsky-filter-item.item {
+    display: flex !important;
+  }
+
+  .czsky-filter-menu > .czsky-filter-item.item::before {
+    display: none;
+  }
+
+  /* The floating label becomes the caption of the row */
+  .czsky-filter-item > .floating.label:not(.red) {
+    position: static !important;
+    order: -1;
+    margin: 0 auto 0 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    background: none !important;
+    color: inherit !important;
+    font-size: 0.95em !important;
+    font-weight: normal;
+    white-space: normal;
+  }
+
+  .czsky-filter-item > input {
+    flex: 0 0 6em !important;
+    width: 6em !important;
+  }
+
+  .czsky-filter-chips:not(:empty) {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 0.35em;
+    margin: -0.4rem 0 0.8rem;
+    cursor: pointer;
+  }
+
+  .czsky-filter-chips > .ui.label {
+    margin: 0;
+  }
+
+  .czsky-filter-open + .czsky-filter-chips {
+    display: none !important;
+  }
+}
+
+/* Split view: the map is too narrow for the search or for the whole toolbar */
+.fchart-no-search #isearch,
+.fchart-no-fullscreen #bfullscreen {
+  display: none !important;
+}
+
+.fchart-narrow-map #top-menu {
+  display: none !important;
+}
+
+@media only screen and (max-width: 767px) {
+  #bwidenpanel {
+    display: none !important;
+  }
+}
+
+@media only screen and (min-width: 768px) and (max-width: 1199px) {
+  /* Room for the floating labels when the filters wrap */
+  .ui.menu.czsky-filter-menu {
+    row-gap: 14px;
+  }
+}
+
+@media only screen and (min-width: 768px) and (max-width: 991px) {
+  /* The account items do not fit next to the full search */
+  nav .main.menu .globsearch {
+    width: 130px !important;
+  }
+}

@@ -126,7 +126,7 @@
                     </a>
                 {% endif %}
                 <div class="ui item">
-                    <div class="ui small icon input" style="width:160px">
+                    <div class="ui small icon input" style="width:min(160px, 30vw)">
                         <input class="globsearch" type="text" placeholder="Search...">
                         <i class="search icon"></i>
                     </div>
@@ -208,7 +208,10 @@
         $('.globsearch').keypress(function(event) {
             var keycode = (event.keyCode ? event.keyCode : event.which);
             if(keycode == '13'){
-                window.location.href = "{{ url_for('main.global_search') }}?q=" + encodeURIComponent($(this).val()) + "&screenWidth=" + $(window).width();
+                const searchUrl = new URL("{{ url_for('main.global_search') }}", window.location.href);
+                searchUrl.searchParams.set('q', $(this).val());
+                searchUrl.searchParams.set('screenWidth', $(window).width());
+                window.location.href = searchUrl.href;
             }
             event.stopPropagation();
         });

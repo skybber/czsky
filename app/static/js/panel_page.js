@@ -1,0 +1,108 @@
+(function () {
+    // Runs in every page. Active in pages loaded in the side panel of the map home page
+    // (see app/commons/panel_utils.py), where it hands over what concerns the whole window.
+
+    const PANEL_EMBED = 'panel';
+    // Two tables side by side, not usable in the panel.
+    const FULL_PAGE_PATH = /^\/session-plan\/[^/]+\/schedule$/;
+
+    // Forms and editors, the panel gets wider for them.
+    const WIDE_PAGE_PATH = /^\/new-|\/(items-)?edit$/;
+
+    function withoutEmbed(loc) {
+        const params = new URLSearchParams(loc.search);
+        params.delete('embed');
+        const qs = params.toString();
+        return loc.pathname + (qs ? '?' + qs : '') + (loc.hash || '');
+    }
+
+    function findShell() {
+        try {
+            return window !== top && window.frameElement && window.frameElement.id === 'fcIframe'
+                ? (window.parent.PanelShell || null) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    const isPanelUrl = new URLSearchParams(window.location.search).get('embed') === PANEL_EMBED;
+
+    if (window === top) {
+        // Panel link opened in a new tab: show it next to the map again.
+        if (isPanelUrl) {
+            window.location.replace('/?panel=' + encodeURIComponent(withoutEmbed(window.location)));
+        }
+        return;
+    }
+
+    const shell = findShell();
+    if (!shell) {
+        return;
+    }
+
+    if (FULL_PAGE_PATH.test(window.location.pathname)) {
+        window.parent.location.href = withoutEmbed(window.location);
+        return;
+    }
+
+    shell.onPanelLoad(withoutEmbed(window.location), document.title, WIDE_PAGE_PATH.test(window.location.pathname));
+
+    // Centers the map on the object shown in the panel; ra and dec in radians.
+    window.pinPanelObject = function (label, ra, dec) {
+        shell.pinObject(label, ra, dec);
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.parent.innerWidth >= 768) {
+            $('.panel-wide-window').removeClass('mobile hidden');
+        }
+    });
+
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+            return;
+        }
+        const link = e.target.closest && e.target.closest('a[href]');
+        if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) {
+            return;
+        }
+        const url = new URL(link.href, window.location.href);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+            return;
+        }
+        if (url.origin !== window.location.origin) {
+            // Other sites usually refuse to be framed.
+            e.preventDefault();
+            window.open(url.href, '_blank', 'noopener');
+            return;
+        }
+        if (/^\/theme_/.test(url.pathname)) {
+            // The map has to change its theme as well.
+            e.preventDefault();
+            fetch(url.href, { credentials: 'same-origin' }).finally(function () {
+                window.parent.location.reload();
+            });
+            return;
+        }
+        if (/^\/account\/(login|logout|register)$/.test(url.pathname)) {
+            e.preventDefault();
+            window.parent.location.href = url.href;
+            return;
+        }
+        if (/\/chart$/.test(url.pathname) && url.pathname !== '/chart') {
+            // Map of a list or an object, it has its own page with a map.
+            e.preventDefault();
+            url.searchParams.delete('embed');
+            url.searchParams.set('splitview', 'true');
+            window.parent.location.href = url.href;
+        }
+    });
+
+    // Submitting a GET form drops the query of its action.
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (form.method === 'get' && !form.elements.embed) {
+            $('<input type="hidden" name="embed">').val(PANEL_EMBED).appendTo(form);
+        }
+    }, true);
+})();

@@ -106,6 +106,8 @@ def create_app(config, web=True, default_locale=None):
     # Register Jinja template functions
     from .utils import register_template_utils
     register_template_utils(app)
+    from .commons.panel_utils import register_panel
+    register_panel(app)
 
     # Set up asset pipeline
     assets_env = Environment(app)

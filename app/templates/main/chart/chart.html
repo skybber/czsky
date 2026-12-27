@@ -8,10 +8,12 @@
 
 {# --- Find Chart --- #}
 {% macro chart_info() %}
-    {{ sky_chart.interactive_chart(url_for('main_chart.chart', back=back, back_id=back_id),
+    {{ sky_chart.interactive_chart(url_for('main.index') if panel_shell else url_for('main_chart.chart', back=back, back_id=back_id),
                                    url_for('main_chart.chart_pdf', flags=chart_control.chart_pdf_flags, epfov=chart_control.eyepiece_fov, ),
                                    None,
                                    chart_form,
+                                   default_chart_iframe_url=default_chart_iframe_url or '',
+                                   embed='panel' if panel_shell else '',
                                    disable_to_detail=True,
                                    chart_scene_url=url_for('main_chart.chart_scene_v1', flags=chart_control.chart_flags, mra=mark_ra, mdec=mark_dec))
     }}
@@ -21,6 +23,9 @@
 {% set back_id = request.args.get('back_id') %}
 
 {% block content %}
+    {% if panel_shell %}
+        <script type="text/javascript" src="{{ url_for('static', filename='js/panel_shell.js') }}"></script>
+    {% endif %}
     <div class="ui stackable centered grid container">
         <div class="fourteen wide tablet sixteen wide computer centered column">
             <div>

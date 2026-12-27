@@ -18,7 +18,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
-from app import db
+from app import csrf, db
 
 from app.commons.dso_utils import (
     CHART_STAR_PREFIX,
@@ -35,6 +35,8 @@ from app.commons.simbad_utils import (
 )
 
 from app.commons.utils import get_site_lang_code, is_safe_url
+from app.commons.panel_utils import get_panel_url, is_panel_request
+from app.main.chart.chart_views import prepare_map_page
 from app.commons.coordinates import parse_radec
 from app.commons.visibility_utils import create_visibility_chart
 from app.commons.solar_system_chart_utils import get_solsys_bodies
@@ -67,8 +69,18 @@ from app.models import (
 
 main = Blueprint('main', __name__)
 
-@main.route('/')
+@main.route('/', methods=['GET', 'POST'])
+@csrf.exempt
 def index():
+    """View the map with the menu in its side panel; the menu alone for the panel or without WebGL."""
+    if not is_panel_request() and not request.args.get('menu'):
+        form, chart_control, mark_ra, mark_dec = prepare_map_page()
+        if request.method == 'GET' and form.fullscreen.data != 'true':
+            form.splitview.data = 'true'
+        return render_template('main/chart/chart.html', chart_form=form, chart_control=chart_control,
+                               mark_ra=mark_ra, mark_dec=mark_dec, panel_shell=True,
+                               default_chart_iframe_url=get_panel_url(request.args.get('panel')))
+
     lang_code = get_site_lang_code()
     news_list = News.query.filter_by(is_released=True, lang_code=lang_code).order_by(News.id.desc()).limit(3).all()
     return render_template('main/index.html', is_anonymous=current_user.is_anonymous, news_list=news_list)

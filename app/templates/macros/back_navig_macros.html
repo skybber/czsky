@@ -1,5 +1,5 @@
 {% macro back_navig(back, back_id, default_back, embed, anchor='') %}
-    {% if not embed %}
+    {% if not embed or embed == 'panel' %}
         {% if back == 'constell' and back_id %}
             <a class="ui basic icon compact button" href="{{ url_for('main_constellation.constellation_info', constellation_id=back_id) }}{{anchor}}">
                 <i class="caret left icon"></i>

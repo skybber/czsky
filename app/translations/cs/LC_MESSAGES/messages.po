@@ -4045,3 +4045,9 @@ msgstr "Největší přiblížení už proběhlo."
 
 msgid "Greyed rows: the closest approach has passed. Departing asteroids stay listed for up to 30 days while they are brighter than the limit or their brightest moment is still ahead."
 msgstr "Šedé řádky: největší přiblížení už proběhlo. Vzdalující se planetky zůstávají v seznamu až 30 dní, dokud jsou jasnější než limit nebo mají maximum jasnosti teprve před sebou."
+
+msgid "Widen panel"
+msgstr "Rozšířit panel"
+
+msgid "Narrow or hide panel"
+msgstr "Zúžit nebo skrýt panel"

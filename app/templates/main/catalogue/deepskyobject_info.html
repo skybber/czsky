@@ -507,7 +507,7 @@
                     <div class="active section">
                         {{ dso.denormalized_name() }}
                     </div>
-                    {% if embed == 'fc' %}
+                    {% if embed == 'fc' or (embed == 'panel' and dso.ra is not none and dso.dec is not none) %}
                         <a id="bpin" class="ui basic circular icon compact button" data-tooltip="{{ _('Pin object') }}" data-variation="mini" data-inverted="" data-position="bottom left">
                             <i class="crosshairs icon"></i>
                         </a>
@@ -517,12 +517,12 @@
             {% if embed != 'pl' and (prev_wrap or next_wrap) %}
                 <div class="ui basic icon compact right floated buttons object-nav-buttons">
                     {% if prev_wrap %}
-                        <a id="bprev" class="ui button" href="{{ '#' if embed else prev_wrap.url() }}" data-tooltip="{{ prev_wrap.label() }}" data-variation="mini" data-inverted="" data-position="bottom center">
+                        <a id="bprev" class="ui button" href="{{ '#' if embed and embed != 'panel' else prev_wrap.url() }}" data-tooltip="{{ prev_wrap.label() }}" data-variation="mini" data-inverted="" data-position="bottom center">
                             <i class="caret left icon"></i>
                         </a>
                     {% endif %}
                     {% if next_wrap %}
-                        <a id="bnext" class="ui button" href="{{ '#' if embed else next_wrap.url() }}" data-tooltip="{{ next_wrap.label() }}" data-variation="mini" data-inverted="" data-position="bottom center">
+                        <a id="bnext" class="ui button" href="{{ '#' if embed and embed != 'panel' else next_wrap.url() }}" data-tooltip="{{ next_wrap.label() }}" data-variation="mini" data-inverted="" data-position="bottom center">
                             <i class="caret right icon"></i>
                         </a>
                     {% endif %}
@@ -552,6 +552,11 @@
         </div>
     </div>
     <script type="text/javascript">
+        {% if embed == 'panel' and dso.ra is not none and dso.dec is not none %}
+            $('#bpin').click(function() {
+                pinPanelObject({{ dso.denormalized_name() | tojson }}, {{ dso.ra }}, {{ dso.dec }});
+            });
+        {% endif %}
         {% if embed == 'fc' %}
             {% if prev_wrap %}
                 $('#bprev' ).click(function() {

@@ -84,6 +84,13 @@ def chart_param():
 @csrf.exempt
 def chart():
     """View a chart."""
+    form, chart_control, ra, dec = prepare_map_page()
+
+    return render_template('main/chart/chart.html', chart_form=form, chart_control=chart_control, mark_ra=ra, mark_dec=dec)
+
+
+def prepare_map_page():
+    """Return (form, chart_control, mark_ra, mark_dec) of the map without a chart object."""
     form = ChartForm()
 
     ra, dec = _mark_ra_dec_from_request()
@@ -94,9 +101,7 @@ def chart():
         common_set_initial_celestial_position(form)
         set_horiz_from_equatorial(form)
 
-    chart_control = common_prepare_chart_data(form)
-
-    return render_template('main/chart/chart.html', chart_form=form, chart_control=chart_control, mark_ra=ra, mark_dec=dec)
+    return form, common_prepare_chart_data(form), ra, dec
 
 
 @main_chart.route('/chart/night-info', methods=['GET'])

@@ -67,7 +67,7 @@
                     <table class="ui searchable unstackable selectable celled table">
                         <thead>
                             <tr>
-                                <th class="mobile hidden">
+                                <th>
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['designation'].sort) }}" style="color: inherit;">
                                         SN {{ table_sort['designation'].icon | safe }}
                                     </a>
@@ -82,17 +82,17 @@
                                         <i class="lastfm icon"></i> {{ table_sort['constellation'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['ra'].sort) }}" style="color: inherit;">
                                         RA {{ table_sort['ra'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['dec'].sort) }}" style="color: inherit;">
                                         Dec {{ table_sort['dec'].icon | safe }}
                                     </a>
                                 </th>
-                                <th>
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['offset'].sort) }}" style="color: inherit;">
                                         {{ _('Offset') }} {{ table_sort['offset'].icon | safe }}
                                     </a>
@@ -112,17 +112,17 @@
                                         {{ _('Type') }} {{ table_sort['sn_type'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['z'].sort) }}" style="color: inherit;">
                                         z {{ table_sort['z'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['max_mag'].sort) }}" style="color: inherit;">
                                         {{ _('Max Mag') }} {{ table_sort['max_mag'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['max_mag_date'].sort) }}" style="color: inherit;">
                                         {{ _('Max Mag Date') }} {{ table_sort['max_mag_date'].icon | safe }}
                                     </a>
@@ -133,12 +133,12 @@
                                     </a>
                                 </th>
                                 {# -------------
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['discoverer'].sort) }}" style="color: inherit;">
                                         {{ _('Discoverer') }} {{ table_sort['discoverer'].icon | safe }}
                                     </a>
                                 </th>
-                                <th class="mobile hidden">
+                                <th class="mobile hidden tablet hidden">
                                     <a href="{{ url_for('main_supernova.supernovae', page=pagination.page, sortby=table_sort['aka'].sort) }}" style="color: inherit;">
                                         AKA {{ table_sort['aka'].icon | safe }}
                                     </a>
@@ -152,19 +152,19 @@
                                 <td>{{ sn.designation }}</td>
                                 <td>{{ sn.host_galaxy if sn.host_galaxy != 'none' else ''}}</td>
                                 <td>{{ sn.get_constellation_iau_code() }}</td>
-                                <td class="mobile hidden">{{ sn.ra_str_short() }}</td>
-                                <td class="mobile hidden">{{ sn.dec_str_short() }}</td>
-                                <td class="mobile hidden">{{ sn.offset }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.ra_str_short() }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.dec_str_short() }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.offset }}</td>
                                 <td>{{ sn.latest_mag }}</td>
                                 <td>{{ sn.latest_observed.strftime('%Y-%m-%d') }}</td>
                                 <td class="mobile hidden">{{ sn.sn_type if sn.sn_type != 'unk' else '' }}</td>
-                                <td class="mobile hidden">{{ sn.z if sn.z else '' }}</td>
-                                <td class="mobile hidden">{{ sn.max_mag }}</td>
-                                <td class="mobile hidden">{{ sn.max_mag_date.strftime('%Y-%m-%d') }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.z if sn.z else '' }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.max_mag }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.max_mag_date.strftime('%Y-%m-%d') }}</td>
                                 <td class="mobile hidden">{{ sn.first_observed.strftime('%Y-%m-%d') }}</td>
                                 {# -------------
-                                <td class="mobile hidden">{{ sn.discoverer }}</td>
-                                <td class="mobile hidden">{{ sn.aka }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.discoverer }}</td>
+                                <td class="mobile hidden tablet hidden">{{ sn.aka }}</td>
                                 ------- #}
                             </tr>
                         {% endfor %}

@@ -370,7 +370,7 @@
                         {{ double_star.get_common_name() }}{{ (' - ' + double_star.components) if double_star.components and embed != 'fc' else '' }}
                     </div>
                 </div>
-                {% if embed == 'fc' %}
+                {% if embed == 'fc' or (embed == 'panel' and double_star.ra_first is not none and double_star.dec_first is not none) %}
                     <a id="bpin" class="ui basic circular icon compact button" style="margin-left: 4px;" data-tooltip="{{ _('Pin object') }}" data-variation="mini" data-inverted="" data-position="bottom left">
                         <i class="crosshairs icon"></i>
                     </a>
@@ -379,12 +379,12 @@
                 {% if embed != 'pl' and (prev_wrap or next_wrap) %}
                     <div class="ui basic icon compact right floated buttons object-nav-buttons">
                         {% if prev_wrap %}
-                            <a id="bprev" class="ui button" href="{{ '#' if embed else prev_wrap.url() }}">
+                            <a id="bprev" class="ui button" href="{{ '#' if embed and embed != 'panel' else prev_wrap.url() }}">
                                 <i class="caret left icon"></i>
                             </a>
                         {% endif %}
                         {% if next_wrap %}
-                            <a id="bnext" class="ui button" href="{{ '#' if embed else next_wrap.url() }}">
+                            <a id="bnext" class="ui button" href="{{ '#' if embed and embed != 'panel' else next_wrap.url() }}">
                                 <i class="caret right icon"></i>
                             </a>
                         {% endif %}
@@ -411,6 +411,11 @@
     </div>
 
     <script type="text/javascript">
+        {% if embed == 'panel' and double_star.ra_first is not none and double_star.dec_first is not none %}
+            $('#bpin').click(function() {
+                pinPanelObject({{ double_star.get_common_name() | tojson }}, {{ double_star.ra_first }}, {{ double_star.dec_first }});
+            });
+        {% endif %}
         {% if embed == 'fc' %}
             {% if prev_wrap %}
                 $('#bprev' ).click(function() {
