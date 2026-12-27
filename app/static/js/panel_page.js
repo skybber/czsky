@@ -70,7 +70,7 @@
         if (!title || document.getElementById('bpin')) {
             return;
         }
-        $('<a id="bpin" class="ui basic circular icon compact button" data-variation="mini" data-inverted="" data-position="bottom left"><i class="crosshairs icon"></i></a>')
+        $('<a id="bpin" style="cursor: pointer; margin-left: 0.5em;" data-variation="mini" data-inverted="" data-position="bottom left"><i class="crosshairs link icon"></i></a>')
             .attr('data-tooltip', script.dataset.pinTitle)
             .on('click', () => shell.centerObject())
             .insertAfter(title);
