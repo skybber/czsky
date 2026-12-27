@@ -57,13 +57,14 @@ from app.commons.comet_utils import (
     get_comet_radec,
     get_mag_coma_from_observations,
     find_mpc_comet,
+    get_mpc_comet_position,
     import_update_comets,
     update_comets_cobs_observations,
     update_evaluated_comet_brightness,
     update_comets_positions,
 )
 
-from app.commons.panel_utils import is_panel_request
+from app.commons.coordinates import dec_to_str_short, ra_to_str_short
 from app.commons.utils import to_float, is_splitview_supported, is_mobile
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
@@ -97,6 +98,7 @@ from app.commons.prevnext_utils import create_navigation_wrappers
 
 from app.models import (
     Comet,
+    Constellation,
     CometObservation,
     DB_UPDATE_COMETS,
     Observation,
@@ -280,12 +282,32 @@ def comets_chart_pdf():
     return send_file(img_bytes, mimetype='application/pdf')
 
 
+# Values of the embed argument of pages shown in a panel next to a map
+_MAP_PANEL_EMBEDS = ('panel', 'comets', 'fc')
+
+
+def _redirect_comet_out_of_db(comet_id):
+    """New comets are known to MPC before they get to the db, only their info page works."""
+    if find_mpc_comet(comet_id) is None:
+        abort(404)
+    args = {key: value for key, value in request.args.items() if key not in ('seltab', 'range')}
+    return redirect(url_for('main_comet.comet_info', comet_id=comet_id, **args))
+
+
+def _render_comet_out_of_db(comet):
+    ra, dec = get_mpc_comet_position(comet, datetime.now(utc))
+    return render_template('main/solarsystem/comet_info.html', type='out_of_db', comet=comet, embed=request.args.get('embed'),
+                           comet_ra=ra_to_str_short(ra.radians), comet_dec=dec_to_str_short(dec.radians),
+                           constellation=Constellation.get_constellation_by_position(ra.radians, dec.radians),
+                           has_light_curve=_has_comet_magnitude_params(comet), chart_theme=session.get('theme', 'dark'))
+
+
 @main_comet.route('/comet/<string:comet_id>/seltab')
 def comet_seltab(comet_id):
     """View a comet seltab."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if not comet:
-        abort(404)
+        return _redirect_comet_out_of_db(comet_id)
 
     seltab = request.args.get('seltab', None)
     embed = request.args.get('embed')
@@ -329,13 +351,12 @@ def comet_info(comet_id):
 
     comet_db = Comet.query.filter_by(comet_id=comet.comet_id).first()
 
-    if is_panel_request():
+    if request.args.get('embed') in _MAP_PANEL_EMBEDS:
         # The map is next to the panel
         if comet_db:
             args = {key: value for key, value in request.args.items() if key not in ('fullscreen', 'splitview')}
             return redirect(url_for('main_comet.comet_cobs_observations', comet_id=comet.comet_id, **args))
-        # New comet, the other pages need it in the db
-        return render_template('main/solarsystem/comet_info.html', type='name_only', comet=comet, embed=request.args.get('embed'))
+        return _render_comet_out_of_db(comet)
 
     form = CometFindChartForm()
 
@@ -417,7 +438,7 @@ def comet_cobs_observations(comet_id):
     """View a comet observations from cobs."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if comet is None:
-        abort(404)
+        return _redirect_comet_out_of_db(comet_id)
 
     search_form = SearchCobsForm()
 
@@ -488,7 +509,7 @@ def comet_visibility(comet_id):
     """View visibility chart for a comet."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if comet is None:
-        abort(404)
+        return _redirect_comet_out_of_db(comet_id)
 
     embed = request.args.get('embed', None)
     if embed:
@@ -528,7 +549,7 @@ def comet_light_curve(comet_id):
     """View predicted light curve of a comet together with COBS observations."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if comet is None:
-        abort(404)
+        return _redirect_comet_out_of_db(comet_id)
 
     embed = request.args.get('embed', None)
     if embed:

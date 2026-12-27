@@ -39,6 +39,8 @@
                     url.searchParams.set(key, params.get(key));
                 }
             });
+            // Not back to the map, see _redirect_to_map_home()
+            url.searchParams.set('nomap', 'true');
             window.location.replace(url.pathname + url.search);
         },
 

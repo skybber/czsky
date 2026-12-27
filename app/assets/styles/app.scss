@@ -947,9 +947,14 @@ table.selectable tr:hover {
   display: none !important;
 }
 
-// A single remaining tab has nothing to switch to.
-.panel-page .pointing.menu:not(:has(> a.item:not([href*="/chart?"]) ~ a.item:not([href*="/chart?"]))) {
-  display: none !important;
+// A single remaining tab has nothing to switch to, only the space between the header and the content stays.
+.panel-page .ui.pointing.menu:not(:has(> a.item:not([href*="/chart?"]) ~ a.item:not([href*="/chart?"]))) {
+  height: 0;
+  min-height: 0;
+  margin: 0 0 2rem;
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 // Columns narrowed for tablets ("fourteen wide tablet") would leave empty sides in the wide panel.

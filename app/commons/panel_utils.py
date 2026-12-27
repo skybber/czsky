@@ -138,14 +138,24 @@ def _is_visit_from_outside():
 
     Crawlers and old browsers do not send these headers and get the page itself, so it stays indexed.
     """
-    return (request.headers.get('Sec-Fetch-Dest') == 'document'
-            and request.headers.get('Sec-Fetch-Site') in ('cross-site', 'none'))
+    site = request.headers.get('Sec-Fetch-Site')
+    # 'empty' and the mode 'same-origin' are sent by a service worker without navigation preload, i.e. for
+    # all visitors who came before the preload was added.
+    if (not site or request.headers.get('Sec-Fetch-Dest') not in ('document', 'empty')
+            or request.headers.get('Sec-Fetch-Mode') not in ('navigate', 'same-origin')):
+        return False
+    if site in ('cross-site', 'none'):
+        return True
+    # Firefox reports every page opened through a service worker as same-origin, only the referrer tells
+    # the links of this site.
+    return urlsplit(request.referrer or '').netloc != request.host
 
 
 def _redirect_to_map_home():
     """Open links from other sites to the pages with their own address in the panel of the map home page."""
     endpoint = request.endpoint
-    if request.method != 'GET' or not endpoint or 'embed' in request.args or not _is_visit_from_outside():
+    if request.method != 'GET' or not endpoint or 'embed' in request.args or 'nomap' in request.args \
+            or not _is_visit_from_outside():
         return None
     home_args = []
     if endpoint != 'main_chart.chart':
@@ -159,7 +169,7 @@ def _redirect_to_map_home():
     home_args += [(key, request.args[key]) for key in _MAP_ARGS if key in request.args]
     # Temporary, the pages keep their addresses.
     response = redirect(url_for('main.index') + ('?' + urlencode(home_args, quote_via=quote, safe='/?=:,') if home_args else ''))
-    response.vary.update(('Sec-Fetch-Dest', 'Sec-Fetch-Site'))
+    response.vary.update(('Sec-Fetch-Dest', 'Sec-Fetch-Mode', 'Sec-Fetch-Site', 'Referer'))
     return response
 
 

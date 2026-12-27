@@ -192,8 +192,9 @@ class PanelTestCase(unittest.TestCase):
             with self.subTest(chart=chart):
                 self.assertTrue(arguments(chart) & arguments(page))
 
-    def _get_redirect(self, url, site='cross-site', dest='document'):
-        return self.client.get(url, headers={'Sec-Fetch-Site': site, 'Sec-Fetch-Dest': dest}).location
+    def _get_redirect(self, url, site='cross-site', dest='document', referrer=''):
+        return self.client.get(url, headers={
+            'Sec-Fetch-Site': site, 'Sec-Fetch-Dest': dest, 'Sec-Fetch-Mode': 'navigate', 'Referer': referrer}).location
 
     def test_links_from_other_sites_open_next_to_map(self):
         for url, expected in (
@@ -218,9 +219,10 @@ class PanelTestCase(unittest.TestCase):
     def test_only_page_visits_from_outside_are_redirected(self):
         url = '/constellation/AND/info'
         self.assertIsNone(self.client.get(url).location)  # crawlers
-        self.assertIsNone(self._get_redirect(url, site='same-origin'))
+        self.assertIsNone(self._get_redirect(url, site='same-origin', referrer='http://localhost/'))
         self.assertIsNone(self._get_redirect(url, dest='iframe'))
         self.assertIsNone(self._get_redirect(url + '?embed=fc'))
+        self.assertIsNone(self._get_redirect(url + '?nomap=true'))
         for url in ('/', '/about', '/account/login', '/chart/scene-v1', '/deepskyobject/NGC224/chart/scene-v1'):
             with self.subTest(url=url):
                 self.assertNotIn('panel=', self._get_redirect(url) or '')
@@ -229,7 +231,10 @@ class PanelTestCase(unittest.TestCase):
         db.session.add(Comet(comet_id='K25A060', designation='C/2025 A6 (Lemmon)'))
         db.session.commit()
         comets = {name: SimpleNamespace(comet_id=name, designation=name) for name in ('K25A060', 'K26C010')}
-        with patch('app.main.solarsystem.comet_views.find_mpc_comet', comets.get):
+        with patch('app.main.solarsystem.comet_views.find_mpc_comet', comets.get), \
+                patch('app.main.solarsystem.comet_views.get_mpc_comet_position',
+                      return_value=(SimpleNamespace(radians=1.0), SimpleNamespace(radians=0.5))), \
+                patch('app.main.solarsystem.comet_views._has_comet_magnitude_params', return_value=True):
             for page in ('', '/info', '/catalogue_data'):
                 response = self.client.get('/comet/K25A060' + page + '?embed=panel&splitview=true', follow_redirects=True)
                 self.assertEqual('/comet/K25A060/cobs-observations', response.request.path)
@@ -238,10 +243,26 @@ class PanelTestCase(unittest.TestCase):
             response = self.client.get('/comet/K25A060/info?embed=panel&' + dates, follow_redirects=True)
             self.assertIn('traj_from=2027-01-01\\u0026traj_to=2027-01-20', response.get_data(as_text=True))
             # Known to MPC, not imported to the db yet
-            html = self._get('/comet/K26C010/info?embed=panel')
-            self.assertIn('K26C010', html)
-            self.assertNotIn('id="fchart-div"', html)
+            for page in ('info', 'seltab', 'cobs-observations', 'light-curve', 'visibility'):
+                for embed in ('panel', 'comets'):
+                    response = self.client.get('/comet/K26C010/' + page + '?embed=' + embed, follow_redirects=True)
+                    self.assertEqual(200, response.status_code)
+                    html = response.get_data(as_text=True)
+                    self.assertIn('/comet/K26C010/light-curve-img', html)
+                    self.assertNotIn('id="fchart-div"', html)
             self.assertEqual(404, self.client.get('/comet/unknown/info?embed=panel').status_code)
+
+    def test_visits_through_service_worker_are_redirected(self):
+        url = '/constellation/AND/info'
+        for mode, dest in (('navigate', 'empty'),  # Chromium, no navigation preload
+                           ('same-origin', 'empty'),  # Firefox, no navigation preload
+                           ('navigate', 'document')):  # Firefox, navigation preload
+            headers = {'Sec-Fetch-Mode': mode, 'Sec-Fetch-Dest': dest, 'Sec-Fetch-Site': 'same-origin'}
+            for referrer, expected in (('', '/?panel=' + url), ('https://example.com/', '/?panel=' + url),
+                                       ('http://localhost/constellations', None)):
+                with self.subTest(mode=mode, dest=dest, referrer=referrer):
+                    self.assertEqual(expected, self.client.get(url, headers={**headers, 'Referer': referrer}).location)
+        self.assertIsNone(self.client.get(url, headers={**headers, 'Sec-Fetch-Mode': 'cors', 'Referer': ''}).location)
 
     def test_double_star_list_with_detail_view_opens_as_table(self):
         double_star_list = DoubleStarList(name='David', long_name='David', has_detail_view=True)

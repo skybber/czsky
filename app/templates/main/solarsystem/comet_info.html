@@ -113,6 +113,19 @@
     </div>
 {% endmacro %}
 
+{# --- Comet known only to MPC --- #}
+{% macro comet_out_of_db() %}
+    <table class="ui compact definition unstackable table">
+        <tr><td class="three wide">{{ _('Constellation') }}</td><td>{{ constellation.name.capitalize() if constellation else '' }}</td></tr>
+        <tr><td class="three wide">RA</td><td>{{ comet_ra }}</td></tr>
+        <tr><td class="three wide">Dec</td><td>{{ comet_dec }}</td></tr>
+    </table>
+    {% if has_light_curve %}
+        <img src="{{ url_for('main_comet.comet_light_curve_img', comet_id=comet.comet_id, theme=chart_theme) }}"
+             style="max-width:100%; height:auto;" alt="{{ _('Light curve') }} {{ comet.designation }}"/>
+    {% endif %}
+{% endmacro %}
+
 {# --- Light curve --- #}
 {% macro comet_light_curve() %}
     {{ commons.light_curve_range_menu('main_comet.comet_light_curve', light_curve_ranges, light_curve_range,
@@ -269,7 +282,7 @@
                     <div class="active section">
                         {{ comet.designation }}
                     </div>
-                    {% if embed == 'comets' %}
+                    {% if embed == 'comets' and cur_wrap %}
                         <a id="bpin" class="ui basic circular icon compact button" data-tooltip="{{ _('Pin object') }}" data-variation="mini" data-inverted="" data-position="bottom left">
                             <i class="crosshairs icon"></i>
                         </a>
@@ -277,7 +290,7 @@
                 </div>
             </div>
 
-            {% if type != 'name_only' %}
+            {% if type != 'out_of_db' %}
                 {{ navigation(endpoints) }}
             {% endif %}
             {% if type == 'info' %}
@@ -290,6 +303,8 @@
                 {{ comet_light_curve() }}
             {% elif type == 'observation_log' %}
                 {{ comet_observation_log() }}
+            {% elif type == 'out_of_db' %}
+                {{ comet_out_of_db() }}
             {% endif %}
         </div>
     </div>

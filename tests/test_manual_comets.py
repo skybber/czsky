@@ -121,7 +121,7 @@ class ManualCometsTestCase(unittest.TestCase):
         response = self.client.get('/comets', follow_redirects=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Unpublished comet', response.data)
-        response = self.client.get('/comet/{}/info?embed=comets'.format(comet.comet_id))
+        response = self.client.get('/comet/{}/info?embed=comets'.format(comet.comet_id), follow_redirects=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'Unpublished comet', response.data)
         response = self.client.get('/comet/{}/cobs-observations'.format(comet.comet_id), follow_redirects=True)
