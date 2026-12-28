@@ -90,7 +90,8 @@
             scene.setPanelAutoWide(page.isWide);
             // A form belongs to what was open before it, keep that on the map.
             if (!page.isForm) {
-                scene.setSceneContext(page.mapContext, !keepView && !scene.openedFromMap);
+                scene.setSceneContext(page.mapContext, !keepView && !scene.openedFromMap,
+                    scene.openedFromMap ? scene.panelObject : null);
             }
             keepView = false;
             scene.openedFromMap = false;

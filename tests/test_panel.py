@@ -98,6 +98,7 @@ class PanelTestCase(unittest.TestCase):
         context = self._get_map_context('/deepskyobject/NGC224/info?embed=panel')
         self.assertEqual('/deepskyobject/NGC224/chart/scene-v1', context['scene'])
         self.assertEqual('/deepskyobject/NGC224/chart-pdf', context['pdf'])
+        self.assertEqual({'label': 'NGC 224', 'ra': 0.18, 'dec': 0.72}, context['position'])
         self.assertTrue(context['isObject'])
 
     def test_map_context_of_object_opened_from_list_keeps_list(self):

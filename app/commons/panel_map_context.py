@@ -162,4 +162,7 @@ def panel_map_context(context):
             # Used when the list cannot be loaded (deleted or private)
             map_context['fallback'] = _context(*object_scene, is_object=True)
             return map_context
-    return _context(*object_scene, is_object=True)
+    map_context = _context(*object_scene, is_object=True)
+    # Marks the object if the map keeps the trajectory of a comet picked before it
+    map_context['position'] = _get_marked_object(context)
+    return map_context

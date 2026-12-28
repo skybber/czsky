@@ -103,9 +103,39 @@
         return context ? parse(context.scene).pathname + '|' + JSON.stringify(context.object || null) : '';
     }
 
+    function hasTrajectory(context) {
+        return !!context && parse(context.scene).searchParams.has('traj_from');
+    }
+
+    // An object picked on the map with a trajectory of a comet or a minor planet is only marked, the
+    // trajectory stays. So it does while the panel shows the tabs of that object.
+    // picked: { id, target } of the object clicked on the map, null if the page was opened in the panel.
+    SkyScene.prototype._keepTrajectory = function (context, picked) {
+        const previous = this.pickedOverTrajectory;
+        this.pickedOverTrajectory = null;
+        if (!hasTrajectory(this.sceneContext) || !context || !context.isObject || hasTrajectory(context)) return false;
+        const key = contextKey(context);
+        // The map does not know the position of all objects (large nebulae), the page of some (planets)
+        const target = picked ? (context.object || context.position || picked.target) : null;
+        if (target) {
+            this.pickedOverTrajectory = { key: key };
+        } else if (previous && previous.key === key) {
+            this.pickedOverTrajectory = previous;
+            return true;
+        }
+        if (!this.pickedOverTrajectory) return false;
+        this.pinnedHighlight = this._buildPinnedHighlight(picked.id, target);
+        this.contextFocusPending = false;
+        this._setContextTarget(target);
+        this.forceReloadImage();
+        return true;
+    };
+
     // focus: center the view on the context's object, unless the object is already the shown one.
-    SkyScene.prototype.setSceneContext = function (context, focus) {
+    SkyScene.prototype.setSceneContext = function (context, focus, picked) {
         context = this._withStoredInterval(context || null);
+        const wasPicked = !!this.pickedOverTrajectory;
+        if (this._keepTrajectory(context, picked)) return;
         const previousUrl = this.sceneUrl;
         const isChanged = contextKey(context) !== contextKey(this.sceneContext);
         this.sceneContext = context;
@@ -127,7 +157,7 @@
             this.onTrajectoryIntervalCallback(this.getTrajectoryInterval());
         }
         const isCentered = !!(context && context.object) && this._setContextTarget(context.object);
-        if (!isCentered && (isChanged || this.sceneUrl !== previousUrl)) {
+        if (!isCentered && (isChanged || wasPicked || this.sceneUrl !== previousUrl)) {
             this.forceReloadImage();
         }
     };
@@ -157,6 +187,17 @@
             const isMarkedTwice = highlights.length > 1 && !('dashed' in highlights[0])
                 && highlights.slice(1).some((hl) => normalizedId(hl) === normalizedId(highlights[0]));
             objects.highlights = isMarkedTwice ? highlights.slice(1) : highlights;
+        } else if (this.pickedOverTrajectory) {
+            // The green cross belongs to the picked object, the comet gets the one of list objects.
+            objects.highlights = highlights.map((hl) => (hl && hl.shape === 'cross' && !('dashed' in hl)
+                ? Object.assign({}, hl, {
+                    dashed: false,
+                    size: 0.75,
+                    line_width: 0.3,
+                    show_label: true,
+                    color: this.theme === 'night' ? [0.8, 0.12, 0.04]
+                        : (this.theme === 'light' ? [0.1, 0.2, 0.4] : [0.3, 0.7, 1.0]),
+                }) : hl));
         } else if (!context.object) {
             const position = scene.meta && scene.meta.object_context;
             const target = position && Number.isFinite(position.ra) && Number.isFinite(position.dec)
