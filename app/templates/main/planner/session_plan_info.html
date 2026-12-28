@@ -194,7 +194,7 @@
         </div>
         <div id="pldiv" class="column" style="flex: 1">
     {% endif %}
-            <div>
+            <div class="page-header">
                 <div class="ui huge breadcrumb">
                     {% if session_plan.is_anonymous or not is_mine_session_plan %}
                         <a class="ui basic icon compact button" href="{{ url_for('main.index') }}">

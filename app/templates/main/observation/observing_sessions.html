@@ -4,7 +4,7 @@
 {% block content %}
     <div class="ui stackable grid container">
         <div class="fourteen wide tablet sixteen wide computer centered column">
-            <div>
+            <div class="page-header">
                 <div class="ui huge breadcrumb">
                     <a class="ui basic compact button" href="{{ url_for('main_observation.observation_menu') }}">
                         <i class="caret left icon"></i>
@@ -15,9 +15,9 @@
                         {{ _('Observing Sessions') }}{{ (' (' + user.user_name + ')') if user else '' }}
                     </div>
                 </div>
-                <a class="ui right floated icon positive mini mobile hidden panel-wide-window button" href="{{ url_for('main_observing_session.new_observing_session') }}">
+                <a class="ui right floated icon positive mini mobile hidden panel-wide-window button" title="{{ _('New observing session') }}" href="{{ url_for('main_observing_session.new_observing_session') }}">
                     <i class="plus icon"></i>
-                    {{ _('New observing session') }}
+                    <span class="page-header-label">{{ _('New observing session') }}</span>
                 </a>
             </div>
 

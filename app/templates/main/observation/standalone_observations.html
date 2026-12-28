@@ -5,7 +5,7 @@
 {% block content %}
     <div class="ui stackable grid container">
         <div class="fourteen wide tablet sixteen wide computer centered column">
-            <div style="margin-bottom:2rem">
+            <div class="page-header">
                 <div class="ui huge breadcrumb">
                     <a class="ui basic compact button" href="{{ url_for('main_observation.observation_menu') }}">
                         <i class="caret left icon"></i>
@@ -16,9 +16,9 @@
                         {{ _('Standalone Observations') }}
                     </div>
                 </div>
-                <a class="ui right floated icon positive mini button" href="{{ url_for('main_standalone_observation.new_standalone_observation') }}">
+                <a class="ui right floated icon positive mini button" title="{{ _('New observation') }}" href="{{ url_for('main_standalone_observation.new_standalone_observation') }}">
                     <i class="plus icon"></i>
-                    {{ _('New observation') }}
+                    <span class="page-header-label">{{ _('New observation') }}</span>
                 </a>
             </div>
 

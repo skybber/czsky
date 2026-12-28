@@ -4,7 +4,7 @@
 {% block content %}
     <div class="ui stackable grid container">
         <div class="fourteen wide tablet sixteen wide computer centered column">
-            <div>
+            <div class="page-header">
                 <div class="ui huge breadcrumb">
                     <a class="ui basic compact button" href="{{ url_for('main_deepskyobject.dso_menu') }}">
                         <i class="caret left icon"></i>
@@ -15,9 +15,9 @@
                        {{ _('User Object Lists') }}{{ (' (' + user.user_name + ')') if user else '' }}
                     </div>
                 </div>
-                <a class="ui right floated icon positive mini mobile hidden panel-wide-window button" href="{{ url_for('main_user_object_list.new_user_object_list') }}">
+                <a class="ui right floated icon positive mini mobile hidden panel-wide-window button" title="{{ _('New user object list') }}" href="{{ url_for('main_user_object_list.new_user_object_list') }}">
                     <i class="plus icon"></i>
-                    {{ _('New user object list') }}
+                    <span class="page-header-label">{{ _('New user object list') }}</span>
                 </a>
             </div>
 

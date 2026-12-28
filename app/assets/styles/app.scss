@@ -947,14 +947,9 @@ table.selectable tr:hover {
   display: none !important;
 }
 
-// A single remaining tab has nothing to switch to, only the space between the header and the content stays.
+// A single remaining tab has nothing to switch to.
 .panel-page .ui.pointing.menu:not(:has(> a.item:not([href*="/chart?"]) ~ a.item:not([href*="/chart?"]))) {
-  height: 0;
-  min-height: 0;
-  margin: 0 0 2rem;
-  border: 0;
-  overflow: hidden;
-  visibility: hidden;
+  display: none !important;
 }
 
 // Columns narrowed for tablets ("fourteen wide tablet") would leave empty sides in the wide panel.
@@ -1031,4 +1026,73 @@ table.selectable tr:hover {
 @keyframes panel-loading-stripe {
   from { transform: translateX(-100%); }
   to { transform: translateX(340%); }
+}
+
+// Page header (back button, title) has the same space above and below on all pages.
+$page-header-space: 16px;
+// Space which the fixed navigation bar already leaves above the content
+$nav-space: 6px;
+
+.page-header {
+  display: flow-root;
+  margin-top: $page-header-space - $nav-space;
+  margin-bottom: $page-header-space;
+
+  // The content starts right below, whatever its own top margin is
+  + .ui.menu,
+  + .ui.header,
+  + .ui.segment,
+  + form > .ui.menu:first-child {
+    margin-top: 0;
+  }
+
+  .ui.breadcrumb {
+    margin: 0;
+  }
+
+  // Buttons on the right are a bit higher than the title, they must not enlarge the space below
+  > .right.floated {
+    margin-top: 0;
+    margin-bottom: -8px;
+  }
+}
+
+// The create button stays on the row of the title
+@media only screen and (max-width: 767px) {
+  .page-header-label {
+    display: none;
+  }
+
+  .page-header .ui.right.floated.icon.button > .icon {
+    margin: 0 !important;
+  }
+}
+
+// Pages which start with a plain title
+.ui.text.container > h1.ui.header:first-child {
+  margin-top: $page-header-space - 2px;
+}
+
+.ui.grid.container > .column > h1:first-child,
+.ui.grid.container > .column > h2.ui.header:first-child {
+  margin-top: $page-header-space - $nav-space;
+}
+
+body.panel-page {
+  margin-top: 0 !important;
+}
+
+// Object panel of the older map pages has no navigation bar, only the margin of its body
+.embedded-page:not(.panel-page) .page-header {
+  margin-top: $page-header-space - 8px;
+}
+
+// Older pages: a back button with the title below it
+.ui.grid.container > .column > a.ui.basic.compact.button:first-child {
+  margin-top: $page-header-space - $nav-space;
+
+  ~ h2.ui.header {
+    margin-top: $page-header-space;
+    margin-bottom: $page-header-space;
+  }
 }
