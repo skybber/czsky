@@ -1271,11 +1271,15 @@
     const DRAWINGS_URL_MAX_LEN = 2000;
 
     // A clean copy of a saved set is referenced by its id (dset), anything else is mirrored as drw.
+    // Hidden drawings are left out: a drawing in the address is shown when the page is opened.
     function syncDrawingsToUrl() {
         const params = new URLSearchParams(window.location.search);
         const before = params.toString();
         const src = chartDrawingStore.source;
-        if (src && !chartDrawingStore.dirty) {
+        if (!chartDrawingStore.visible) {
+            params.delete('dset');
+            params.delete('{{ drawings_query_param }}');
+        } else if (src && !chartDrawingStore.dirty) {
             params.set('dset', String(src.id));
             params.delete('{{ drawings_query_param }}');
         } else {
