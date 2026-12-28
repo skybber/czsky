@@ -1096,3 +1096,9 @@ body.panel-page {
     margin-bottom: $page-header-space;
   }
 }
+
+// Menus of the map toolbar and their submenus open over the object panel (z-index 9999), not under it.
+// Set on the items: a raised toolbar itself would cover the map between the buttons.
+.fchart-splitview #top-menu .item[style*="z-index"] {
+  z-index: 10000 !important;
+}
