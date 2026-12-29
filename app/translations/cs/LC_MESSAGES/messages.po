@@ -4243,3 +4243,6 @@ msgstr "Hledám supernovy…"
 
 msgid "You have asked too many questions, try it again in an hour."
 msgstr "Položili jste příliš mnoho dotazů, zkuste to znovu za hodinu."
+
+msgid "You are logged out, log in again and reload the page."
+msgstr "Jste odhlášeni, přihlaste se znovu a obnovte stránku."

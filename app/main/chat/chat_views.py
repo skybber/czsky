@@ -3,6 +3,7 @@ import json
 from flask import Blueprint, Response, abort, current_app, jsonify, request, stream_with_context
 from flask_babel import gettext as _
 from flask_login import current_user, login_required
+from flask_wtf.csrf import generate_csrf
 
 from app import db
 
@@ -25,6 +26,16 @@ def _get_payload():
     if not isinstance(payload, dict):
         abort(400)
     return payload
+
+
+@main_chat.route('/chat/token', methods=['GET'])
+def chat_token():
+    """New CSRF token, a page with the map is often open longer than the token is valid."""
+    if not is_chat_available(current_user):
+        abort(404)
+    response = jsonify(token=generate_csrf())
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @main_chat.route('/chat/message', methods=['POST'])

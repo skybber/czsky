@@ -90,6 +90,17 @@ class ChatTestCase(unittest.TestCase):
         self._login('chat-user')
         self.assertEqual('done', self._send([[{'content': 'ok'}]])[-1]['type'])
 
+    def test_expired_csrf_token_can_be_renewed(self):
+        self.assertEqual(404, self.client.get('/chat/token').status_code)
+        self._login('chat-user')
+        self.app.config['WTF_CSRF_ENABLED'] = True
+        self.assertEqual(400, self.client.post('/chat/message', json={'text': ' '},
+                                               headers={'X-CSRFToken': 'old'}).status_code)
+        token = self.client.get('/chat/token').get_json()['token']
+        with mock.patch.object(chat_service, 'stream_chat', return_value=iter([{'content': 'ok'}])):
+            response = self.client.post('/chat/message', json={'text': 'Ahoj'}, headers={'X-CSRFToken': token})
+        self.assertEqual(200, response.status_code)
+
     def test_common_user_works_with_own_data_only(self):
         self._login('chat-user')
         proposal = self._propose_plan(location_id=None, location='50.0,15.0')

@@ -332,7 +332,26 @@
         save();
     }
 
-    function post(url, payload, signal) {
+    class LoggedOutError extends Error {}
+
+    // The token of the page expires, but the page with the map stays open for hours. A request with an old token
+    // is refused before anything is done, so it can be repeated with a new one.
+    async function post(url, payload, signal) {
+        let response = await postOnce(url, payload, signal);
+        if (response.status === 400 || response.redirected) {
+            const tokenResponse = await fetch(root.dataset.tokenUrl, { credentials: 'same-origin', signal: signal });
+            if (tokenResponse.status === 404) {
+                throw new LoggedOutError();
+            }
+            if (tokenResponse.ok) {
+                root.dataset.csrf = (await tokenResponse.json()).token;
+                response = await postOnce(url, payload, signal);
+            }
+        }
+        return response;
+    }
+
+    function postOnce(url, payload, signal) {
         return fetch(url, {
             method: 'POST',
             credentials: 'same-origin',
@@ -362,8 +381,8 @@
                 result.ok ? result.history : '[The application: the confirmed action failed. ' + result.message + ']',
                 result.url, result.link);
         } catch (e) {
-            // The answer was lost, the action may have been executed. The button would be refused anyway.
-            finishProposal(entry, 'failed', texts.failed);
+            // If the answer was lost, the action may have been executed. The button would be refused anyway.
+            finishProposal(entry, 'failed', e instanceof LoggedOutError ? texts.loggedOut : texts.failed);
         }
     }
 
@@ -447,7 +466,7 @@
             }
         } catch (e) {
             if (!controller.signal.aborted) {
-                state.view.push({ type: 'error', text: texts.failed });
+                state.view.push({ type: 'error', text: e instanceof LoggedOutError ? texts.loggedOut : texts.failed });
             }
         }
         if (abortController === controller) {

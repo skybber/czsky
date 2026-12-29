@@ -2,6 +2,7 @@
 <div id="czsky-chat" hidden
      data-message-url="{{ url_for('main_chat.chat_message') }}"
      data-confirm-url="{{ url_for('main_chat.chat_confirm') }}"
+     data-token-url="{{ url_for('main_chat.chat_token') }}"
      data-csrf="{{ csrf_token() }}"
      data-user="{{ current_user.id }}"
      data-texts='{{ {
@@ -11,6 +12,7 @@
         "objects": _("Objects"),
         "notFound": _("Not found"),
         "failed": _("The assistant is not available now."),
+        "loggedOut": _("You are logged out, log in again and reload the page."),
         "thinking": _("Thinking…"),
         "tools": {
             "resolve_sky_object": _("Searching for the object…"),
