@@ -21,6 +21,22 @@ def parse_extended_commonmark(md_text, ignore_name, ext_url_params, embed=None):
     return commonmark.commonmark(parsed_text)
 
 
+def find_dso_links(text):
+    """Names of existing DSOs in a plain text mapped to the URLs of their pages."""
+    names = {}
+    # The pattern needs a character before the name
+    for m in re.finditer(EXPANDING_DSOS, ' ' + text):
+        names[m.group(2)] = normalize_dso_name(m.group(2))
+    if not names:
+        return {}
+    rows = DeepskyObject.query.filter(DeepskyObject.name.in_(set(names.values()))).with_entities(DeepskyObject.name)
+    existing = {row.name for row in rows}
+    return {
+        text_name: url_for('main_deepskyobject.deepskyobject_seltab', dso_id=dso_name)
+        for text_name, dso_name in names.items() if dso_name in existing
+    }
+
+
 def _expand_img_dir(md_text):
     result = ''
     prev_end = 0

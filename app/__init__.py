@@ -207,6 +207,8 @@ def create_app(config, web=True, default_locale=None):
         app.register_blueprint(main_system)
         from .main.oauth import main_oauth as main_oauth
         app.register_blueprint(main_oauth)
+        from .main.chat import main_chat as main_chat
+        app.register_blueprint(main_chat)
         from .main.api import main_api as main_api
         csrf.exempt(main_api)
         app.register_blueprint(main_api)

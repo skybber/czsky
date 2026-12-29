@@ -154,6 +154,21 @@ $ source venv/bin/activate
 $ honcho start -e config.env -f Local
 ```
 
+## Chat Assistant
+
+Logged-in users get a chat window backed by a model running in [Ollama](https://ollama.com). It uses a selection
+of the MCP tools in-process, the MCP sidecar is not needed. Session plans are changed only after the user confirms
+the proposal in the window. Set `OLLAMA_URL`, `OLLAMA_MODEL` and optionally `OLLAMA_NUM_CTX` and
+`CHAT_MESSAGES_PER_HOUR` (limit of one user) in `config.env`;
+the model has to support tools. An answer occupies a request for several seconds, so run gunicorn with threads
+or enough workers.
+
+Compare models with a set of Czech questions (no tool is executed):
+
+```
+$ flask --app manage chat_eval --model qwen4-abl-fast
+```
+
 ## Running the MCP Sidecar
 
 The MCP server runs as a separate sidecar process. It shares the Flask app

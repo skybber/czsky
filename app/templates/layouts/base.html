@@ -60,6 +60,10 @@
         {% block content %}
         {% endblock %}
 
+        {% if not is_panel_request() and is_chat_available() %}
+            {% include 'partials/_chat.html' %}
+        {% endif %}
+
         {# Implement CSRF protection for site #}
         {% if csrf_token()|safe %}
             <div style="visibility: hidden; display: none">

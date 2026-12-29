@@ -109,6 +109,13 @@ class Config:
     TURNSTILE_EXPECTED_HOSTNAMES = _csv_set(os.environ.get("TURNSTILE_EXPECTED_HOSTNAMES", ""))
     TURNSTILE_EXPECTED_ACTION = os.environ.get("TURNSTILE_EXPECTED_ACTION", "")
 
+    # Chat assistant, a model running in Ollama. The chat is hidden when the URL or the model is not set.
+    OLLAMA_URL = os.environ.get('OLLAMA_URL', '')
+    OLLAMA_MODEL = os.environ.get('OLLAMA_MODEL', '')
+    OLLAMA_NUM_CTX = int(os.environ.get('OLLAMA_NUM_CTX', 32768))
+    # Limit of one user, all users share one model
+    CHAT_MESSAGES_PER_HOUR = int(os.environ.get('CHAT_MESSAGES_PER_HOUR', 60))
+
     # Response compression (Flask-Compress).
     # Tune for larger JSON payloads from scene data endpoints.
     COMPRESS_REGISTER = True
@@ -157,6 +164,7 @@ class TestingConfig(Config):
         'sqm_sql': 'sqlite:///' + os.path.join(basedir, 'data-sqm-test.sqlite')
     }
     WTF_CSRF_ENABLED = False
+    OLLAMA_URL = ''
 
     @classmethod
     def init_app(cls, app):

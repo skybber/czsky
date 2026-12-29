@@ -4051,3 +4051,195 @@ msgstr "Rozšířit panel"
 
 msgid "Narrow or hide panel"
 msgstr "Zúžit nebo skrýt panel"
+
+msgid "Assistant"
+msgstr "Asistent"
+
+msgid "New conversation"
+msgstr "Nová konverzace"
+
+msgid "Write a message…"
+msgstr "Napište zprávu…"
+
+msgid "Send"
+msgstr "Odeslat"
+
+msgid "Confirm"
+msgstr "Potvrdit"
+
+msgid "Not found"
+msgstr "Nenalezeno"
+
+msgid "Cancelled, nothing was written."
+msgstr "Zrušeno, nic se nezapsalo."
+
+msgid "Open session plan"
+msgstr "Otevřít plán"
+
+msgid "The assistant is not available now."
+msgstr "Asistent teď není dostupný."
+
+msgid "The assistant is busy, try it again in a moment."
+msgstr "Asistent je zaneprázdněný, zkuste to za chvíli."
+
+msgid "Thinking…"
+msgstr "Přemýšlím…"
+
+msgid "Searching for the object…"
+msgstr "Hledám objekt…"
+
+msgid "Searching deep-sky objects…"
+msgstr "Hledám deep-sky objekty…"
+
+msgid "Searching double stars…"
+msgstr "Hledám dvojhvězdy…"
+
+msgid "Computing visibility…"
+msgstr "Počítám viditelnost…"
+
+msgid "Checking night conditions…"
+msgstr "Zjišťuji podmínky noci…"
+
+msgid "Looking up comets…"
+msgstr "Hledám komety…"
+
+msgid "Computing planet positions…"
+msgstr "Počítám polohy planet…"
+
+msgid "Reading your wishlist…"
+msgstr "Čtu váš wishlist…"
+
+msgid "Reading your observation log…"
+msgstr "Čtu váš deník pozorování…"
+
+msgid "Checking your list progress…"
+msgstr "Zjišťuji postup v seznamu…"
+
+msgid "Looking up locations…"
+msgstr "Hledám lokality…"
+
+msgid "Reading your session plans…"
+msgstr "Čtu vaše plány pozorování…"
+
+msgid "Reading the plan schedule…"
+msgstr "Čtu časový rozvrh plánu…"
+
+msgid "Ask about objects, visibility and tonight, or let me prepare a session plan or log an observation. The assistant can make mistakes."
+msgstr "Zeptejte se na objekty, viditelnost a dnešní noc, nebo si nechte připravit plán či zapsat pozorování. Asistent se může mýlit."
+
+msgid "Remove from session plan"
+msgstr "Odebrat z plánu pozorování"
+
+msgid "The proposal is not valid any more, ask for it again."
+msgstr "Návrh už neplatí, požádejte o něj znovu."
+
+msgid "The proposal has already been used."
+msgstr "Návrh už byl použit."
+
+msgid "The session plan was not created."
+msgstr "Plán pozorování se nepodařilo založit."
+
+msgid "Session plan created."
+msgstr "Plán pozorování založen."
+
+#, python-format
+msgid "Objects added: %(count)s."
+msgstr "Přidáno objektů: %(count)s."
+
+#, python-format
+msgid "Objects removed: %(count)s."
+msgstr "Odebráno objektů: %(count)s."
+
+#, python-format
+msgid "Skipped (already there or not found): %(names)s."
+msgstr "Přeskočeno (už v plánu, nebo nenalezeno): %(names)s."
+
+msgid "The action failed."
+msgstr "Akce se nezdařila."
+
+msgid "Create observing session"
+msgstr "Založit pozorování"
+
+msgid "Log observation"
+msgstr "Zapsat pozorování objektu"
+
+msgid "Object"
+msgstr "Objekt"
+
+msgid "Faintest star"
+msgstr "Nejslabší hvězda"
+
+msgid "Open observing session"
+msgstr "Otevřít pozorování"
+
+msgid "Observing session created."
+msgstr "Pozorování založeno."
+
+msgid "The observing session was not created."
+msgstr "Pozorování se nepodařilo založit."
+
+#, python-format
+msgid "Observations logged: %(count)s."
+msgstr "Zapsáno objektů: %(count)s."
+
+#, python-format
+msgid "Not logged: %(names)s."
+msgstr "Nezapsáno: %(names)s."
+
+msgid "Observation logged."
+msgstr "Objekt zapsán do deníku."
+
+msgid "Observation changed."
+msgstr "Zápis v deníku upraven."
+
+msgid "The observation was not logged."
+msgstr "Zápis do deníku se nezdařil."
+
+#, python-format
+msgid "There is already an observing session for this night: %(title)s"
+msgstr "Pro tuto noc už pozorování existuje: %(title)s"
+
+msgid "The object is already logged in this session, the record will be changed."
+msgstr "Objekt už je v tomto pozorování zapsaný, záznam se změní."
+
+#, python-format
+msgid "Original notes will be replaced: %(notes)s"
+msgstr "Původní poznámky se přepíšou: %(notes)s"
+
+msgid "Reading your observing sessions…"
+msgstr "Čtu vaše pozorování…"
+
+msgid "Reading your equipment…"
+msgstr "Čtu vaši techniku…"
+
+msgid "I could not finish the answer, try to ask more simply."
+msgstr "Odpověď se mi nepodařilo dokončit, zkuste se zeptat jednodušeji."
+
+msgctxt "seeing"
+msgid "Very bad"
+msgstr "Velmi špatný"
+
+msgctxt "seeing"
+msgid "Bad"
+msgstr "Špatný"
+
+msgctxt "seeing"
+msgid "Average"
+msgstr "Průměrný"
+
+msgctxt "seeing"
+msgid "Good"
+msgstr "Dobrý"
+
+msgctxt "seeing"
+msgid "Excellent"
+msgstr "Výborný"
+
+msgid "Looking up minor planets…"
+msgstr "Hledám planetky…"
+
+msgid "Looking up supernovae…"
+msgstr "Hledám supernovy…"
+
+msgid "You have asked too many questions, try it again in an hour."
+msgstr "Položili jste příliš mnoho dotazů, zkuste to znovu za hodinu."

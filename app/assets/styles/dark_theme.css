@@ -194,3 +194,5 @@ a.ui.label:hover,a.ui.labels .label:hover{background-color:#505667!important;col
 .ui.table thead tr.group-header th:nth-child(3){background:#585e70!important}
 .ui.table thead tr.group-header th:nth-child(4){background:#5e6477!important}
 .ui.table thead tr.group-header th:nth-child(5){background:#646a7e!important}
+
+#czsky-chat{--chat-bg:#2a2e3a;--chat-soft:#3d4353;--chat-border:rgba(116,126,149,.56);--chat-text:#d5d8de;--chat-muted:#a3abb9;--chat-accent:#6fa3da;--chat-accent-text:#14181f;--chat-ok:#7fcf97;--chat-error:#f0948c}

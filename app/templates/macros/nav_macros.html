@@ -113,6 +113,15 @@
     </a>
 {% endmacro %}
 
+{% macro chat_item() %}
+    {# Opens the assistant, see static/js/chat.js. In the panel of the map it is shown when the map toolbar is not. #}
+    {% if is_chat_available() %}
+        <a class="icon item czsky-chat-launcher" role="button" tabindex="0" title="{{ _('Assistant') }}" aria-label="{{ _('Assistant') }}"{% if is_panel_request() %} style="display:none;"{% endif %}>
+            <i class="comments icon"></i>
+        </a>
+    {% endif %}
+{% endmacro %}
+
 {% macro mobile_nav(current_user) %}
     <div class="mobile only row">
         <div class="ui fixed inverted black main menu">
@@ -125,6 +134,7 @@
                         <img style="width: 20px; height: auto;" src="/static/images/telescope_{{ session.get('theme', 'dark') }}.png">
                     </a>
                 {% endif %}
+                {{ chat_item() }}
                 <div class="ui item">
                     <div class="ui small icon input" style="width:min(160px, 30vw)">
                         <input class="globsearch" type="text" placeholder="Search...">
@@ -160,6 +170,7 @@
                 {% endif %}
                 <div class="right menu">
                     {{ exit_fullscreen_item() }}
+                    {{ chat_item() }}
                     <div class="ui item">
                         <div class="ui small icon input">
                             <input class="globsearch" type="text" placeholder="{{ _('Search...') }}">

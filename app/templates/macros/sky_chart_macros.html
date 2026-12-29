@@ -751,6 +751,14 @@
             </div>
         </div>
 
+        {% if is_chat_available() %}
+            <div class="ui horizontally fitted item" style="z-index:100">
+                <button id="bchat" type="button" class="ui small icon button czsky-chat-launcher" data-inverted="" data-tooltip="{{ _('Assistant') }}" data-position="bottom center" data-variation="tiny basic" aria-label="{{ _('Assistant') }}">
+                    <i class="comments icon"></i>
+                </button>
+            </div>
+        {% endif %}
+
         <div class="ui horizontally fitted item" style="margin-right:16px; z-index:100">
             <div class="ui small buttons">
                 <button id="bfullscreen" type="button" class="ui icon button">

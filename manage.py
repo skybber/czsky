@@ -128,6 +128,14 @@ def run_worker():
     worker = Worker(queues)
     worker.work()
 
+@app.cli.command("chat_eval")
+@click.option('--model', default=None, help='Ollama model, OLLAMA_MODEL by default.')
+def chat_eval(model):
+    """Check how the chat model picks tools for a set of Czech questions. No tool is executed."""
+    from app.main.chat.chat_eval import run_chat_eval
+    run_chat_eval(app.config['OLLAMA_URL'], model or app.config['OLLAMA_MODEL'], app.config['OLLAMA_NUM_CTX'])
+
+
 @app.cli.command("format")
 def format():
     """Runs the yapf and isort formatters over the project."""

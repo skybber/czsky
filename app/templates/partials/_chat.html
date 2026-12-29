@@ -1,0 +1,52 @@
+{# Chat assistant, see app/main/chat and static/js/chat.js #}
+<div id="czsky-chat" hidden
+     data-message-url="{{ url_for('main_chat.chat_message') }}"
+     data-confirm-url="{{ url_for('main_chat.chat_confirm') }}"
+     data-csrf="{{ csrf_token() }}"
+     data-user="{{ current_user.id }}"
+     data-texts='{{ {
+        "confirm": _("Confirm"),
+        "cancel": _("Cancel"),
+        "cancelled": _("Cancelled, nothing was written."),
+        "objects": _("Objects"),
+        "notFound": _("Not found"),
+        "failed": _("The assistant is not available now."),
+        "thinking": _("Thinking…"),
+        "tools": {
+            "resolve_sky_object": _("Searching for the object…"),
+            "dso__find": _("Searching deep-sky objects…"),
+            "double_star__find": _("Searching double stars…"),
+            "visibility__get": _("Computing visibility…"),
+            "night__info": _("Checking night conditions…"),
+            "comet__list_bright": _("Looking up comets…"),
+            "minor_planet__list_bright": _("Looking up minor planets…"),
+            "supernova__list_recent": _("Looking up supernovae…"),
+            "observed__stats": _("Reading your observation log…"),
+            "planet__positions": _("Computing planet positions…"),
+            "wishlist__list": _("Reading your wishlist…"),
+            "observation_log__list": _("Reading your observation log…"),
+            "dso_list__progress": _("Checking your list progress…"),
+            "location__find": _("Looking up locations…"),
+            "observing_session__list": _("Reading your observing sessions…"),
+            "observing_session__get": _("Reading your observing sessions…"),
+            "equipment__list": _("Reading your equipment…"),
+            "session_plan__list": _("Reading your session plans…"),
+            "session_plan__schedule": _("Reading the plan schedule…"),
+        },
+     } | tojson }}'>
+    <section class="czsky-chat-window" aria-label="{{ _('Assistant') }}" hidden>
+        <header>
+            <strong>{{ _('Assistant') }}</strong>
+            <button type="button" class="czsky-chat-new" title="{{ _('New conversation') }}" aria-label="{{ _('New conversation') }}"><i class="trash alternate outline icon"></i></button>
+            <button type="button" class="czsky-chat-close" title="{{ _('Close') }}" aria-label="{{ _('Close') }}"><i class="close icon"></i></button>
+        </header>
+        <div class="czsky-chat-messages" aria-live="polite">
+            <p class="czsky-chat-hint">{{ _('Ask about objects, visibility and tonight, or let me prepare a session plan or log an observation. The assistant can make mistakes.') }}</p>
+        </div>
+        <form>
+            <textarea rows="2" maxlength="4000" placeholder="{{ _('Write a message…') }}" aria-label="{{ _('Write a message…') }}"></textarea>
+            <button type="submit" class="ui primary icon button" title="{{ _('Send') }}" aria-label="{{ _('Send') }}"><i class="paper plane icon"></i></button>
+        </form>
+    </section>
+</div>
+<script type="text/javascript" src="{{ url_for('static', filename='js/chat.js') }}"></script>

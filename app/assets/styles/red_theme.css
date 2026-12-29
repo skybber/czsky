@@ -224,3 +224,5 @@ a.ui.label:hover,a.ui.labels .label:hover{background-color:#675050!important;col
 #panel-loading-stripe::after {
     background: #be3e3e;
 }
+
+#czsky-chat{--chat-bg:#140a0a;--chat-soft:#2c1818;--chat-border:rgba(142,80,80,.5);--chat-text:#c89a9a;--chat-muted:#9c7070;--chat-accent:#a04848;--chat-accent-text:#140a0a;--chat-ok:#d08080;--chat-error:#e06060}

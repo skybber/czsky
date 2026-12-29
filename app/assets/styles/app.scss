@@ -1102,3 +1102,182 @@ body.panel-page {
 .fchart-splitview #top-menu .item[style*="z-index"] {
   z-index: 10000 !important;
 }
+
+// Chat window of the assistant, see static/js/chat.js. Above the map and its panel (z-index 9999).
+#czsky-chat {
+  --chat-bg: #fff;
+  --chat-soft: #f0f2f5;
+  --chat-border: rgba(120, 130, 145, 0.4);
+  --chat-text: #1a1f26;
+  --chat-muted: #5a6370;
+  --chat-accent: #2f6fad;
+  --chat-accent-text: #fff;
+  --chat-ok: #1d7a3a;
+  --chat-error: #b3261e;
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  .czsky-chat-window {
+    position: fixed;
+    z-index: 10001;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    width: 400px;
+    max-width: calc(100vw - 32px);
+    height: 600px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    border: 1px solid var(--chat-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--chat-bg);
+    color: var(--chat-text);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
+
+    > header {
+      display: flex;
+      align-items: center;
+      padding: 8px 8px 8px 14px;
+      border-bottom: 1px solid var(--chat-border);
+
+      strong {
+        flex: 1;
+      }
+
+      button {
+        width: 34px;
+        height: 34px;
+        border: 0;
+        background: none;
+        color: var(--chat-muted);
+
+        > .icon {
+          margin: 0;
+        }
+      }
+    }
+
+    > form {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid var(--chat-border);
+
+      textarea {
+        flex: 1;
+        min-width: 0;
+        padding: 8px;
+        resize: none;
+        border: 1px solid var(--chat-border);
+        border-radius: 6px;
+        background: var(--chat-bg);
+        color: var(--chat-text);
+        font: inherit;
+      }
+
+      .button {
+        margin: 0;
+      }
+    }
+  }
+
+  // In the right corner of the map, above its status bar. The position and width are computed in chat.js.
+  @media only screen and (min-width: 768px) {
+    &.czsky-chat-on-map .czsky-chat-window {
+      right: var(--chat-map-right, 16px);
+      bottom: 48px;
+      width: var(--chat-map-width, 400px);
+      max-height: calc(100vh - 64px);
+      max-height: calc(100dvh - 64px);
+    }
+
+    &.czsky-chat-low .czsky-chat-window {
+      height: calc(50vh - 98px);
+      min-height: 240px;
+    }
+  }
+
+  .czsky-chat-messages {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+
+    > * {
+      flex-shrink: 0;
+    }
+
+    p,
+    ul,
+    ol {
+      margin: 0 0 6px;
+    }
+
+    ul,
+    ol {
+      padding-left: 20px;
+    }
+
+    a {
+      color: var(--chat-accent);
+      text-decoration: underline;
+    }
+  }
+
+  .czsky-chat-hint,
+  .czsky-chat-status {
+    color: var(--chat-muted);
+  }
+
+  .czsky-chat-user {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--chat-soft);
+    white-space: pre-wrap;
+  }
+
+  .czsky-chat-table {
+    overflow-x: auto;
+
+    th,
+    td {
+      padding: 3px 8px 3px 0;
+      text-align: left;
+      overflow-wrap: normal;
+    }
+  }
+
+  .czsky-chat-proposal {
+    padding: 12px;
+    border: 1px solid var(--chat-accent);
+    border-radius: 8px;
+  }
+
+  .czsky-chat-buttons {
+    margin-top: 10px;
+  }
+
+  .czsky-chat-error,
+  .czsky-chat-result.failed {
+    color: var(--chat-error);
+  }
+
+  .czsky-chat-result.done {
+    color: var(--chat-ok);
+    font-weight: bold;
+  }
+}
