@@ -173,10 +173,14 @@
     });
 
     // Submitting a GET form drops the query of its action.
-    document.addEventListener('submit', function (e) {
-        const form = e.target;
+    function keepEmbed(form) {
         if (form.method === 'get' && !form.elements.embed) {
             $('<input type="hidden" name="embed">').val(PANEL_EMBED).appendTo(form);
         }
-    }, true);
+    }
+
+    // form.submit() called by the filters does not fire the submit event, so do not wait for it.
+    document.addEventListener('DOMContentLoaded', () => Array.from(document.forms).forEach(keepEmbed));
+    // Forms added later
+    document.addEventListener('submit', (e) => keepEmbed(e.target), true);
 })();
