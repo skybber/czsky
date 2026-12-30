@@ -1,4 +1,6 @@
+import json
 import math
+import re
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -11,6 +13,7 @@ from app.commons import comet_utils
 from app.commons.comet_utils import evaluate_comet_magnitude
 from app.commons.light_curve_utils import (
     DEFAULT_LIGHT_CURVE_RANGE,
+    LIGHT_CURVE_RANGES,
     comet_magnitude,
     create_light_curve_svg,
     hg_magnitude,
@@ -110,32 +113,42 @@ class LightCurveViewsTestCase(unittest.TestCase):
         response = self.client.get('/comet/{}/light-curve-img'.format(comet.comet_id))
         self.assertEqual(404, response.status_code)
 
-    def test_minor_planet_light_curve_page_and_image(self):
+    def test_minor_planet_overview(self):
         minor_planet = MinorPlanet(int_designation=4, designation='(4) Vesta', magnitude_H=3.25, magnitude_G=0.32)
         db.session.add(minor_planet)
         db.session.commit()
         mpc_row = pd.Series({
-            'designation': '(4) Vesta', 'epoch_packed': 'K25BL', 'semimajor_axis_au': 2.3615,
+            'designation': '(4) Vesta', 'designation_packed': '00004', 'epoch_packed': 'K25BL', 'semimajor_axis_au': 2.3615,
             'eccentricity': 0.0902, 'inclination_degrees': 7.144, 'longitude_of_ascending_node_degrees': 103.70,
             'argument_of_perihelion_degrees': 151.54, 'mean_anomaly_degrees': 26.8,
         })
+        with patch('app.main.solarsystem.minor_planet_views.find_mpc_minor_planet_or_none', return_value=mpc_row):
+            for light_curve_range in LIGHT_CURVE_RANGES:
+                response = self.client.get(f'/minor-planet/4/catalogue_data?range={light_curve_range}&dt=2026-09-01T20:00:00Z')
+                self.assertEqual(200, response.status_code)
+                html = response.get_data(as_text=True)
+                data = json.loads(re.search(r'id="po-course-data">(.*?)</script>', html).group(1))
+                self.assertEqual(2 * light_curve_range + 1, len(data['mag']))
+                self.assertEqual(light_curve_range, data['now'])
+                self.assertIn('Opposition, 6.', html)
 
-        response = self.client.get('/minor-planet/4/light-curve')
-        self.assertEqual(200, response.status_code)
-        self.assertIn(b'light-curve-img', response.data)
-
-        with patch('app.main.solarsystem.minor_planet_views.find_mpc_minor_planet', return_value=mpc_row):
-            response = self.client.get('/minor-planet/4/light-curve-img?range=730')
-        self.assertEqual(200, response.status_code)
-        self.assertEqual('image/svg+xml', response.mimetype)
-
-    def test_minor_planet_light_curve_without_absolute_magnitude(self):
+    def test_minor_planet_overview_without_absolute_magnitude_and_elements(self):
         db.session.add(MinorPlanet(int_designation=99999, designation='Unknown'))
         db.session.commit()
-        response = self.client.get('/minor-planet/99999/light-curve')
+        with patch('app.main.solarsystem.minor_planet_views.find_mpc_minor_planet_or_none', return_value=None):
+            response = self.client.get('/minor-planet/99999/catalogue_data')
         self.assertEqual(200, response.status_code)
-        self.assertNotIn(b'light-curve-img', response.data)
-        self.assertEqual(404, self.client.get('/minor-planet/99999/light-curve-img').status_code)
+        self.assertNotIn(b'po-course-data', response.data)
+
+    def test_old_minor_planet_tabs_lead_to_overview(self):
+        db.session.add(MinorPlanet(int_designation=4, designation='(4) Vesta'))
+        db.session.commit()
+        location = self.client.get('/minor-planet/4/light-curve?range=365&embed=panel').headers['Location']
+        self.assertIn('/minor-planet/4/catalogue_data?', location)
+        self.assertIn('range=365', location)
+        for url in ('/minor-planet/4/visibility', '/minor-planet/4/seltab?seltab=light_curve'):
+            self.assertIn('/minor-planet/4/catalogue_data', self.client.get(url).headers['Location'])
+        self.assertEqual(404, self.client.get('/minor-planet/5/visibility').status_code)
 
 
 if __name__ == '__main__':

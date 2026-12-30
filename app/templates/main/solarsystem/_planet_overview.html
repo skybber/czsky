@@ -9,48 +9,11 @@
     'morning_elongation': _('Greatest elongation, morning sky'),
 } %}
 {% set look = item.look %}
-{% set line_color = {'light': '#257de0', 'night': '#ff6a6a'}.get(session.get('theme', 'dark'), '#338ced') %}
 {# The planet fills the picture, Pluto stays a point #}
 {% set disk_box = 72 if item.name == 'pluto' else 2.3 * (look.ring.extent if look.ring else look.radius) %}
 
-{% macro course_chart(graph, title, unit, digits, key) %}
-    <div class="po-chart-title">{{ title }}</div>
-    <div class="po-chart" data-values="{{ key }}">
-        <svg viewBox="0 0 {{ course.days }} 100" preserveAspectRatio="none" aria-hidden="true">
-            {% for first, last in course.visible %}
-                <rect x="{{ first }}" width="{{ last - first }}" height="100" fill="currentColor" fill-opacity="0.09"/>
-            {% endfor %}
-            <path d="{{ graph.path }}" fill="none" stroke="{{ line_color }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        </svg>
-        {% for x, y in graph.marks %}<span class="po-mark" style="left: {{ x | round(2) }}%; top: {{ y | round(2) }}%;"></span>{% endfor %}
-        {# The brightest magnitude is at the top #}
-        <span class="po-limit" style="top: 0;">{{ ('%.' ~ digits ~ 'f') | format(graph.low if key == 'mag' else graph.high) }}{{ unit }}</span>
-        <span class="po-limit" style="bottom: 0;">{{ ('%.' ~ digits ~ 'f') | format(graph.high if key == 'mag' else graph.low) }}{{ unit }}</span>
-        <span class="po-cursor"></span>
-    </div>
-{% endmacro %}
-
 {{ planet_macros.styles() }}
-<style>
-    .po-top { display: flex; flex-wrap: wrap; gap: 1em 1.6em; align-items: center; }
-    .po-top .po-disk { width: 180px; height: 180px; }
-    .po-side { flex: 1 1 280px; min-width: 0; }
-    .po-side .po-graph { height: 90px; }
-    .po-lead { font-size: 1.15em; font-weight: bold; }
-    .po-times { display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; margin-top: 0.3em; }
-    .po-section { margin: 1.6em 0 0.6em !important; }
-    .po-events td:first-child { white-space: nowrap; }
-    .po-chart { position: relative; height: 110px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 4px; }
-    .po-chart svg { display: block; width: 100%; height: 100%; }
-    .po-chart-title { margin: 0.8em 0 0.2em; font-weight: bold; }
-    .po-limit { position: absolute; left: 4px; font-size: 0.75em; line-height: 1.4; opacity: 0.7; pointer-events: none; }
-    .po-mark { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: {{ line_color }};
-               box-shadow: 0 0 0 2px {{ {'light': '#fff', 'night': '#140808'}.get(session.get('theme', 'dark'), '#191919') }}; pointer-events: none; }
-    .po-cursor { position: absolute; top: 0; bottom: 0; border-left: 1px solid currentColor; opacity: 0.6; display: none; pointer-events: none; }
-    .po-months { position: relative; height: 1.4em; font-size: 0.8em; opacity: 0.7; overflow: hidden; }
-    .po-months span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-    .po-readout { min-height: 1.5em; margin-top: 0.3em; }
-</style>
+{{ planet_macros.overview_styles() }}
 
 {{ planet_macros.sky_gradient(sky_stops) }}
 <div class="po-top">
@@ -63,15 +26,7 @@
         <div>{{ '%.3f' | format(item.distance_au) }} au</div>
         <div>{{ _('%(angle)s° from the Sun', angle=look.elongation | round | int) }}</div>
     </div>
-    <div class="po-side">
-        {{ planet_macros.night_graph(item, night, now_offset) }}
-        {{ planet_macros.window_text(item.window) }}
-        <div class="po-times po-muted">
-            <span>{{ _('Rise') }} {% if item.rise %}{{ planet_macros.local_time(item.rise) }}{% else %}–{% endif %}</span>
-            <span>{{ _('Culmination') }} {{ planet_macros.local_time(item.culmination) }}, {{ item.culmination_alt | round | int }}°</span>
-            <span>{{ _('Set') }} {% if item.set %}{{ planet_macros.local_time(item.set) }}{% else %}–{% endif %}</span>
-        </div>
-    </div>
+    {{ planet_macros.night_panel(item, night, now_offset) }}
 </div>
 
 {% if has_moons %}
@@ -104,8 +59,8 @@
 {% if graphs %}
     <h3 class="ui header po-section">{{ _('Next months') }}</h3>
     <div id="po-course">
-        {{ course_chart(graphs.mag, _('Brightness') ~ ' (mag)', '', 1, 'mag') }}
-        {{ course_chart(graphs.diameter, _('Angular diameter') ~ ' (″)', '', 0, 'diameter') }}
+        {{ planet_macros.course_chart(course, graphs.mag, _('Brightness') ~ ' (mag)', 1, 'mag') }}
+        {{ planet_macros.course_chart(course, graphs.diameter, _('Angular diameter') ~ ' (″)', 0, 'diameter') }}
         <div class="po-months"></div>
         <div class="po-readout" aria-live="polite"></div>
     </div>

@@ -23,10 +23,11 @@ MAX_MOON_SEPARATION_DEG = 6.0
 MAX_PLANET_SEPARATION_DEG = 3.0
 
 VISIBILITY_STEP_DAYS = 7
+MAX_VISIBILITY_NIGHTS = 120
 VISIBILITY_STEP_MINUTES = 20
 
 
-def _wrap_deg(angle):
+def wrap_deg(angle):
     return (angle + 180.0) % 360.0 - 180.0
 
 
@@ -35,11 +36,11 @@ def _times(start, count, step):
     return datetimes, get_timescale().from_datetimes(datetimes)
 
 
-def _separation_deg(a, b):
+def separation_deg(a, b):
     return np.degrees(angle_between(a.position.au, b.position.au))
 
 
-def _zero_crossings(values):
+def zero_crossings(values):
     """Fractional indexes where a continuous angle in (-180, 180] passes zero, without the jumps at 180 degrees."""
     result = []
     for i in range(len(values) - 1):
@@ -51,7 +52,7 @@ def _zero_crossings(values):
     return result
 
 
-def _local_extremes(values, sign):
+def local_extremes(values, sign):
     """Fractional indexes and values of the maxima (sign 1) or minima (sign -1)."""
     result = []
     for i in range(1, len(values) - 1):
@@ -72,7 +73,7 @@ def _closest_observable(first, second, around, latitude, longitude):
                      & (sun.altaz()[0].degrees <= MAX_SUN_ALT_DEG))
     if not is_observable.any():
         return None
-    separation = np.where(is_observable, _separation_deg(a, b), np.inf)
+    separation = np.where(is_observable, separation_deg(a, b), np.inf)
     index = int(np.argmin(separation))
     ra, dec, _ = a.radec()
     return {'dt': datetimes[index], 'separation': float(separation[index]),
@@ -89,16 +90,17 @@ def _approaches(name, other, minima, limit, latitude, longitude):
     return events
 
 
-def _visible_ranges(name, day, days, latitude, longitude):
+def visible_ranges(body, day, days, latitude, longitude):
     """Parts of the course (as pairs of days) when the planet is observable in the night."""
     eph = get_ephemeris()
-    nights = np.arange(0, days + VISIBILITY_STEP_DAYS, VISIBILITY_STEP_DAYS)
+    step = max(VISIBILITY_STEP_DAYS, math.ceil(days / MAX_VISIBILITY_NIGHTS))
+    nights = np.arange(0, days + step, step)
     steps = int(NIGHT_LENGTH / timedelta(minutes=VISIBILITY_STEP_MINUTES))
     start = night_start(day, longitude)
     datetimes = [start + timedelta(days=int(night), minutes=VISIBILITY_STEP_MINUTES * i)
                  for night in nights for i in range(steps)]
     observer = (eph['earth'] + skyfield_observer(latitude, longitude)).at(get_timescale().from_datetimes(datetimes))
-    alt, sun_alt = (observer.observe(eph[key]).apparent().altaz()[0].degrees for key in (BODY_KEY_DICT[name], 'sun'))
+    alt, sun_alt = (observer.observe(target).apparent().altaz()[0].degrees for target in (body, eph['sun']))
     is_observable = ((alt >= MIN_PLANET_ALT_DEG) & (sun_alt <= MAX_SUN_ALT_DEG)).reshape(len(nights), steps)
     is_visible = is_observable.any(axis=1)
 
@@ -107,8 +109,8 @@ def _visible_ranges(name, day, days, latitude, longitude):
         if not visible:
             continue
         # A sampled night stands for the days around it.
-        first = max(0.0, float(night) - VISIBILITY_STEP_DAYS / 2)
-        last = min(float(days), float(night) + VISIBILITY_STEP_DAYS / 2)
+        first = max(0.0, float(night) - step / 2)
+        last = min(float(days), float(night) + step / 2)
         if last <= first:
             continue
         if ranges and ranges[-1][1] >= first:
@@ -127,42 +129,42 @@ def _planet_course_cached(name, day, latitude, longitude):
     earth = eph['earth'].at(t)
     planet, sun = earth.observe(eph[BODY_KEY_DICT[name]]), earth.observe(eph['sun'])
     distance = planet.distance().au
-    from_sun = _wrap_deg(planet.ecliptic_latlon()[1].degrees - sun.ecliptic_latlon()[1].degrees)
-    elongation = _separation_deg(planet, sun)
+    from_sun = wrap_deg(planet.ecliptic_latlon()[1].degrees - sun.ecliptic_latlon()[1].degrees)
+    elongation = separation_deg(planet, sun)
 
     def to_datetime(index):
         return start + timedelta(days=float(index))
 
     events = []
-    for index in _zero_crossings(from_sun):
+    for index in zero_crossings(from_sun):
         kind = 'conjunction'
         if name in INNER_PLANETS:
             is_near = distance[round(index)] < sun.distance().au[round(index)]
             kind = 'inferior_conjunction' if is_near else 'superior_conjunction'
         events.append({'type': kind, 'dt': to_datetime(index)})
     if name in INNER_PLANETS:
-        for index, value in _local_extremes(elongation, 1):
+        for index, value in local_extremes(elongation, 1):
             kind = 'evening_elongation' if from_sun[round(index)] > 0 else 'morning_elongation'
             events.append({'type': kind, 'dt': to_datetime(index), 'elongation': value})
     else:
-        events += [{'type': 'opposition', 'dt': to_datetime(index)} for index in _zero_crossings(_wrap_deg(from_sun - 180.0))]
+        events += [{'type': 'opposition', 'dt': to_datetime(index)} for index in zero_crossings(wrap_deg(from_sun - 180.0))]
 
     course = None
     if name != 'pluto':  # a point of a constant brightness for amateur telescopes, its approaches are of no interest
         for other in BODY_KEY_DICT:
             if other in (name, 'pluto'):
                 continue
-            separation = _separation_deg(planet, earth.observe(eph[BODY_KEY_DICT[other]]))
+            separation = separation_deg(planet, earth.observe(eph[BODY_KEY_DICT[other]]))
             # The separation of the nearest whole day can be larger than the real minimum.
-            minima = [to_datetime(i) for i, value in _local_extremes(separation, -1) if value < MAX_PLANET_SEPARATION_DEG + 1]
+            minima = [to_datetime(i) for i, value in local_extremes(separation, -1) if value < MAX_PLANET_SEPARATION_DEG + 1]
             events += _approaches(name, other, minima, MAX_PLANET_SEPARATION_DEG, latitude, longitude)
 
         hours, t_moon = _times(start, MOON_DAYS * 24, timedelta(hours=1))
         observer = (eph['earth'] + skyfield_observer(latitude, longitude)).at(t_moon)
-        separation = _separation_deg(observer.observe(eph[BODY_KEY_DICT[name]]), observer.observe(eph['moon']))
+        separation = separation_deg(observer.observe(eph[BODY_KEY_DICT[name]]), observer.observe(eph['moon']))
         # The parallax makes more minima around the closest approach, one of them is enough.
         minima = []
-        for index, value in _local_extremes(separation, -1):
+        for index, value in local_extremes(separation, -1):
             if value > MAX_MOON_SEPARATION_DEG:
                 continue
             if minima and hours[round(index)] - minima[-1][0] < timedelta(days=5):
@@ -177,7 +179,7 @@ def _planet_course_cached(name, day, latitude, longitude):
             'days': days,
             'mag': [round(float(x), 2) for x in planetary_magnitude(planet)],
             'diameter': [round(float(x), 1) for x in np.degrees(2 * np.arcsin(PLANET_DATA[name][0] / (distance * AU_TO_KM))) * 3600],
-            'visible': _visible_ranges(name, day, days, latitude, longitude),
+            'visible': visible_ranges(eph[BODY_KEY_DICT[name]], day, days, latitude, longitude),
         }
     return {'events': sorted(events, key=lambda event: event['dt']), 'course': course}
 

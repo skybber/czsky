@@ -6,7 +6,6 @@
 
 {% import 'macros/form_macros.html' as f %}
 {% import 'macros/sky_chart_macros.html' as sky_chart with context %}
-{% import 'macros/common_macros.html' as commons %}
 {% import 'macros/back_navig_macros.html' as back_navig %}
 
 {% set back = request.args.get('back') %}
@@ -16,16 +15,12 @@
 
 {% if not embed %}
     {% set endpoints = [
+        ('main_minor_planet.minor_planet_catalogue_data', _('Overview'), 'table'),
         ('main_minor_planet.minor_planet_info', _('Map'), 'info'),
-        ('main_minor_planet.minor_planet_catalogue_data', _('Catalog'), 'table'),
-        ('main_minor_planet.minor_planet_light_curve', _('Light curve'), 'chart line'),
-        ('main_minor_planet.minor_planet_visibility', _('Visibility'), 'eye'),
     ] %}
 {% else %}
     {% set endpoints = [
-        ('main_minor_planet.minor_planet_catalogue_data', _('Catalog'), 'table'),
-        ('main_minor_planet.minor_planet_light_curve', _('Light curve'), 'chart line'),
-        ('main_minor_planet.minor_planet_visibility', _('Visibility'), 'eye'),
+        ('main_minor_planet.minor_planet_catalogue_data', _('Overview'), 'table'),
     ] %}
 {% endif %}
 
@@ -60,112 +55,6 @@
                                                             traj_from=traj_from, traj_to=traj_to)
                                    )
     }}
-{% endmacro %}
-
-{# --- Catalogue Data --- #}
-{% macro minor_planet_catalogue_data() %}
-    <div style="display:flow-root;">
-        <div class="ui label" style="float:left;">
-            {{ minor_planet.cur_constellation_iau_code() or '-' }}
-        </div>
-        <div class="ui label" style="float:left;">
-            &#9728;{{ minor_planet.displayed_mag() or '-' }}mag
-        </div>
-        {% if current_user.is_authenticated %}
-        <div class="ui icon label" style="float:left;">
-            <a id="switch_observed_minor_planet" class="icon detail" data-tooltip="{{ _('Add to observed') }}" data-variation="mini" data-inverted="">
-                <i class="eye {{ '' if is_observed else 'slash outline black' }} icon"></i>
-            </a>
-        </div>
-        {% endif %}
-    </div>
-    <table class="ui compact striped definition unstackable table">
-        <tr><td class="three wide">{{ _('Name') }}</td><td>{{ minor_planet.designation.capitalize() }}</td></tr>
-        <tr><td class="three wide">{{ _('Distance') }}</td><td>{{ "%.3f" | format(minor_planet_data.distance_au) }}au ({{ "%.2f" | format(minor_planet_data.distance/1000000.0) }}M km) </td></tr>
-        <tr><td class="three wide">RA</td><td>{{ minor_planet_data.ra_str() }}</td></tr>
-        <tr><td class="three wide">Dec</td><td>{{ minor_planet_data.dec_str() }}</td></tr>
-        <tr><td class="three wide">{{ _('Brightness') }}</td><td>{{ "%.2f" | format(minor_planet_data.mag) if minor_planet_data.mag is not none else '-' }}mag</td></tr>
-        {% if minor_planet.is_neo %}
-        <tr>
-            <td class="three wide">{{ _('Orbit') }}</td>
-            <td>
-                {{ _('Near-Earth asteroid') }}{% if minor_planet.orbit_type_name() %} ({{ minor_planet.orbit_type_name() }}){% endif %}
-                {% if minor_planet.is_pha %}
-                    <span class="ui tiny red label" title="{{ _("Potentially hazardous asteroid: its orbit comes within 0.05 au of the Earth's orbit and it is about 140 m or larger (H 22 or brighter). It does not mean an expected impact.") }}">PHA</span>
-                {% endif %}
-            </td>
-        </tr>
-        {% endif %}
-    </table>
-    {% if neo_approaches %}
-        <h4 class="ui header">{{ _('Close approaches to Earth') }}</h4>
-        <table class="ui compact celled unstackable table">
-            <thead>
-                <tr>
-                    <th>{{ _('Date') }} (UTC)</th>
-                    <th>{{ _('Distance') }}</th>
-                    <th class="mobile hidden">{{ _('Velocity') }}</th>
-                    <th>{{ _('Max. brightness') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-            {% for approach in neo_approaches %}
-                <tr>
-                    <td>{{ approach.approach_time.strftime('%Y-%m-%d %H:%M') }}</td>
-                    <td>
-                        {{ "%.1f" | format(approach.dist_ld()) }} LD ({{ "%.4f" | format(approach.dist_au) }}au)
-                        {% if approach.dist_au < neo_imprecise_dist_au %}
-                            <i class="exclamation triangle orange icon" title="{{ _('Very close approach: the computed position is only approximate.') }}"></i>
-                        {% endif %}
-                    </td>
-                    <td class="mobile hidden">{{ "%.1f" | format(approach.v_rel_kms) if approach.v_rel_kms is not none else '-' }} km/s</td>
-                    <td>
-                        {% if approach.peak_mag is not none %}
-                            {{ "%.1f" | format(approach.peak_mag) }}mag ({{ approach.peak_time.strftime('%Y-%m-%d %H:%M') }})
-                        {% elif approach.est_peak_mag is not none %}
-                            ~{{ "%.1f" | format(approach.est_peak_mag) }}mag
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-                </tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    {% endif %}
-{% endmacro %}
-
-{# --- Visibility --- #}
-{% macro minor_planet_visibility() %}
-    <div style="width:100%; text-align:center;">
-        <img src="{{ url_for('main.visibility', lat=location_lat, lon=location_lon, elev=0, date=chart_date, ra=minor_planet.cur_ra, dec=minor_planet.cur_dec, theme=chart_theme, label=minor_planet.designation, location_name=location_city_name) }}"
-             style="max-width:100%; height:auto;"
-             alt="{{ _('Visibility chart for') }} {{ minor_planet.designation }}"/>
-    </div>
-    {% if rise_transit_set %}
-    <div style="margin-top:20px;">
-        <table class="ui compact definition unstackable table">
-            <tr><td class="three wide">{{ _('Rise') }}</td><td>{{ rise_transit_set.rise_utc if rise_transit_set.rise_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Transit') }}</td><td>{{ rise_transit_set.transit_utc if rise_transit_set.transit_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Set') }}</td><td>{{ rise_transit_set.set_utc if rise_transit_set.set_utc else '-' }} UTC</td></tr>
-        </table>
-    </div>
-    {% endif %}
-{% endmacro %}
-
-{# --- Light curve --- #}
-{% macro minor_planet_light_curve() %}
-    {% if minor_planet.magnitude_H is not none %}
-        {{ commons.light_curve_range_menu('main_minor_planet.minor_planet_light_curve', light_curve_ranges, light_curve_range,
-                                          minor_planet_id=minor_planet.url_id(), back=back, back_id=back_id, embed=embed) }}
-        <div style="width:100%; text-align:center;">
-            <img src="{{ url_for('main_minor_planet.minor_planet_light_curve_img', minor_planet_id=minor_planet.url_id(), range=light_curve_range, theme=chart_theme, dt=request.args.get('dt')) }}"
-                 style="max-width:100%; height:auto;"
-                 alt="{{ _('Light curve') }} {{ minor_planet.designation }}"/>
-        </div>
-    {% else %}
-        <p>{{ _('Absolute magnitude is not available.') }}</p>
-    {% endif %}
 {% endmacro %}
 
 {% macro minor_planet_observation_log() %}
@@ -295,17 +184,13 @@
                 </div>
             </div>
 
-            {{ navigation(endpoints) }}
+            {% if endpoints | length > 1 %}{{ navigation(endpoints) }}{% endif %}
             {% if type == 'info' %}
                 {{ minor_planet_info() }}
-            {% elif type == 'visibility' %}
-                {{ minor_planet_visibility() }}
-            {% elif type == 'light_curve' %}
-                {{ minor_planet_light_curve() }}
             {% elif type == 'observation_log' %}
                 {{ minor_planet_observation_log() }}
             {% else %}
-                {{ minor_planet_catalogue_data() }}
+                {% include 'main/solarsystem/_minor_planet_overview.html' %}
             {% endif %}
         </div>
     </div>

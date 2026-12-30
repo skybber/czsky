@@ -1,6 +1,6 @@
 """Appearance of the planets and their visibility during one night, for the list of planets."""
 import math
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import numpy as np
@@ -8,6 +8,9 @@ import numpy as np
 from app.commons.night_events import NIGHT_LENGTH, get_ephemeris, get_timescale, skyfield_observer
 from app.commons.planet_moon_events import MAX_SUN_ALT_DEG, MIN_PLANET_ALT_DEG
 from app.models import BODY_KEY_DICT
+
+# Years covered by the ephemeris with a margin for the events of the next months
+EPHEMERIS_YEARS = (1903, 2047)
 
 STEP_MINUTES = 5
 # Daylight shown before the sunset and after the sunrise
@@ -106,8 +109,11 @@ def _time_at(start, index):
     return None if index is None else start + timedelta(minutes=STEP_MINUTES * float(index))
 
 
-@lru_cache(maxsize=128)
-def _planet_nights_cached(latitude, longitude, night_start):
+def body_nights(bodies, latitude, longitude, night_start):
+    """
+    Altitudes of the Sun and of the bodies (a dict of Skyfield bodies) in the night, the time when each of them
+    is observable, its rise, culmination and set.
+    """
     eph = get_ephemeris()
     steps = int(NIGHT_LENGTH / timedelta(minutes=STEP_MINUTES)) + 1
     datetimes = [night_start + timedelta(minutes=STEP_MINUTES * i) for i in range(steps)]
@@ -120,9 +126,9 @@ def _planet_nights_cached(latitude, longitude, night_start):
         first = max(0, int(night_steps[0]) - DAYLIGHT_MARGIN_STEPS)
         last = min(steps - 1, int(night_steps[-1]) + DAYLIGHT_MARGIN_STEPS)
 
-    planets = {}
-    for name, key in BODY_KEY_DICT.items():
-        alt, az, _ = observer.observe(eph[key]).apparent().altaz()
+    nights = {}
+    for name, body in bodies.items():
+        alt, az, _ = observer.observe(body).apparent().altaz()
         run = _longest_run((alt.degrees >= MIN_PLANET_ALT_DEG) & (sun_alt <= MAX_SUN_ALT_DEG))
         window = None
         if run is not None:
@@ -134,12 +140,12 @@ def _planet_nights_cached(latitude, longitude, night_start):
                 'best_alt': float(alt.degrees[best]),
                 'best_direction': compass_point(float(az.degrees[best])),
             }
-        rise, planet_set = (_crossing(alt.degrees, is_rise) for is_rise in (True, False))
+        rise, body_set = (_crossing(alt.degrees, is_rise) for is_rise in (True, False))
         culmination = int(np.argmax(alt.degrees))
-        planets[name] = {
+        nights[name] = {
             'window': window,
             'rise': _time_at(night_start, rise),
-            'set': _time_at(night_start, planet_set),
+            'set': _time_at(night_start, body_set),
             'culmination': datetimes[culmination],
             'culmination_alt': float(alt.degrees[culmination]),
             'altitudes': [round(float(x), 1) for x in alt.degrees[first:last + 1]],
@@ -149,13 +155,42 @@ def _planet_nights_cached(latitude, longitude, night_start):
         'from': datetimes[first],
         'to': datetimes[last],
         'sun_altitudes': [round(float(x), 1) for x in sun_alt[first:last + 1]],
-        'planets': planets,
+        'bodies': nights,
     }
 
 
+@lru_cache(maxsize=128)
+def _planet_nights_cached(latitude, longitude, night_start):
+    eph = get_ephemeris()
+    return body_nights({name: eph[key] for name, key in BODY_KEY_DICT.items()}, latitude, longitude, night_start)
+
+
 def planet_nights(latitude, longitude, night_start):
-    """Altitudes of the Sun and the planets in the night and the time when each planet is observable."""
+    """body_nights() of all the planets."""
     return _planet_nights_cached(round(latitude, 2), round(longitude, 2), night_start)
+
+
+def get_ephemeris_datetime(value):
+    """Aware UTC datetime of an ISO text, the current time for an invalid one or out of the ephemeris."""
+    now = datetime.now(timezone.utc)
+    try:
+        dt = datetime.fromisoformat((value or '').strip().replace('Z', '+00:00'))
+        dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return now
+    return dt if EPHEMERIS_YEARS[0] <= dt.year <= EPHEMERIS_YEARS[1] else now
+
+
+def night_template_values(night, dt, city_name):
+    """Values for the drawings of the night in templates/macros/planet_macros.html."""
+    return {
+        'night': night,
+        'sky_stops': sky_stops(night['sun_altitudes']),
+        'now_offset': (dt - night['from']) / (night['to'] - night['from']),
+        'city_name': city_name,
+        'min_alt': MIN_PLANET_ALT_DEG,
+        'max_sun_alt': MAX_SUN_ALT_DEG,
+    }
 
 
 def altitude_path(altitudes, width, height):

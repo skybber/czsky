@@ -69,7 +69,11 @@
     [start, ...months].forEach((time) => {
         const day = Math.round((time - start) / DAY);
         const row = body.insertRow();
-        [dateFormat.format(time), data.mag[day].toFixed(1), data.diameter[day].toFixed(1)].forEach((text) => {
+        const texts = [dateFormat.format(time), data.mag[day].toFixed(1)];
+        if (data.diameter) {
+            texts.push(data.diameter[day].toFixed(1));
+        }
+        texts.forEach((text) => {
             row.insertCell().textContent = text;
         });
     });
@@ -79,8 +83,8 @@
             cursor.style.display = 'block';
             cursor.style.left = (day / days * 100) + '%';
         });
-        readout.textContent = dateFormat.format(start + day * DAY) + ' · ' + data.mag[day].toFixed(1) + ' mag · ⌀ '
-            + data.diameter[day].toFixed(1) + '″';
+        readout.textContent = dateFormat.format(start + day * DAY) + ' · ' + data.mag[day].toFixed(1) + ' mag'
+            + (data.diameter ? ' · ⌀ ' + data.diameter[day].toFixed(1) + '″' : '');
     }
 
     charts.forEach((chart) => {
@@ -91,5 +95,5 @@
         chart.addEventListener('pointermove', onPoint);
         chart.addEventListener('pointerdown', onPoint);
     });
-    showDay(0);
+    showDay(data.now || 0);
 })();

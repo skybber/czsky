@@ -4357,15 +4357,6 @@ msgstr "JZ"
 msgid "NW"
 msgstr "SZ"
 
-msgid "Naked eye"
-msgstr "Pouhým okem"
-
-msgid "Binoculars"
-msgstr "Triedr"
-
-msgid "Large telescope"
-msgstr "Velký dalekohled"
-
 #, python-format
 msgid "illuminated %(percent)s %%"
 msgstr "osvětleno %(percent)s %%"
@@ -4456,3 +4447,32 @@ msgstr "neptun"
 
 msgid "pluto"
 msgstr "pluto"
+
+msgid "Greatest brightness"
+msgstr "Největší jasnost"
+
+msgid "Orbital elements of the minor planet are not available."
+msgstr "Dráhové elementy planetky nejsou k dispozici."
+
+msgid "Position and orbit"
+msgstr "Poloha a dráha"
+
+msgid "Distance from the Earth"
+msgstr "Vzdálenost od Země"
+
+msgid "Distance from the Sun"
+msgstr "Vzdálenost od Slunce"
+
+msgid "The highlighted parts of the light curve are the time when the minor planet is observable at night, dots are oppositions, the dashed line is the current date."
+msgstr "Zvýrazněné části světelné křivky jsou období, kdy je planetka v noci pozorovatelná, tečky jsou opozice, čárkovaná čára je aktuální datum."
+
+#, python-format
+msgid "culminates at %(alt)s°"
+msgstr "kulminuje %(alt)s° vysoko"
+
+#, python-format
+msgid "Night and visibility are for %(place)s: minor planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device."
+msgstr "Noc a viditelnost platí pro místo %(place)s: planetka alespoň %(planet_alt)s° nad obzorem, Slunce níže než %(sun_alt)s°. Časy jsou v časovém pásmu vašeho zařízení."
+
+msgid "does not rise above the horizon"
+msgstr "nevyjde nad obzor"

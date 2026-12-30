@@ -16,18 +16,18 @@ class PlanetOverviewTestCase(unittest.TestCase):
         return planet_nights(lat, lon, night_start(day, lon))
 
     def test_jupiter_at_opposition_is_observable_all_night(self):
-        window = self._night(*PRAGUE, date(2026, 1, 10))['planets']['jupiter']['window']
+        window = self._night(*PRAGUE, date(2026, 1, 10))['bodies']['jupiter']['window']
         self.assertGreater((window['to'] - window['from']).total_seconds(), 12 * 3600)
         self.assertEqual(window['best_direction'], 'S')
         self.assertAlmostEqual(window['best_alt'], 62, delta=1)
 
     def test_planet_at_conjunction_is_not_observable(self):
         # Mars was in conjunction with the Sun on 2026-01-09.
-        self.assertIsNone(self._night(*PRAGUE, date(2026, 1, 9))['planets']['mars']['window'])
+        self.assertIsNone(self._night(*PRAGUE, date(2026, 1, 9))['bodies']['mars']['window'])
 
     def test_polar_day_and_night(self):
         summer = self._night(78.2, 15.6, date(2026, 6, 21))
-        self.assertTrue(all(planet['window'] is None for planet in summer['planets'].values()))
+        self.assertTrue(all(planet['window'] is None for planet in summer['bodies'].values()))
         self.assertGreater(min(summer['sun_altitudes']), MAX_SUN_ALT_DEG)
         winter = self._night(78.2, 15.6, date(2026, 12, 21))
         self.assertEqual((winter['to'] - winter['from']).total_seconds(), 24 * 3600)

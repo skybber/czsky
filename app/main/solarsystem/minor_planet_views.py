@@ -14,13 +14,11 @@ from flask import (
     redirect,
     render_template,
     request,
-    Response,
     send_file,
     session,
     url_for,
 )
 
-from flask_babel import gettext
 from flask_login import current_user, login_required
 from sqlalchemy import func, or_
 
@@ -82,11 +80,12 @@ from app.commons.online_trajectory import (
     trajectory_json_response,
 )
 
-from app.commons.utils import to_float, is_splitview_supported, is_mobile
+from app.commons.utils import get_site_lang_code, to_float, is_splitview_supported, is_mobile
 from app.commons.minor_planet_utils import (
     ensure_full_mpcorb_file,
     rebuild_mpcorb_excerpt,
     find_mpc_minor_planet,
+    find_mpc_minor_planet_or_none,
     get_minor_planet_body,
     get_minor_planet_radec,
     horizons_coverage_utc,
@@ -100,14 +99,9 @@ from app.commons.minor_planet_utils import (
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
 from app.commons.chart_generator import resolve_chart_city_lat_lon, get_chart_datetime
-from app.commons.visibility_utils import get_rise_transit_set_utc
-from app.commons.light_curve_utils import (
-    LIGHT_CURVE_RANGES,
-    create_light_curve_svg,
-    light_curve_dates,
-    minor_planet_light_curve as eval_minor_planet_light_curve,
-    parse_light_curve_range,
-)
+from app.commons.light_curve_utils import LIGHT_CURVE_RANGES, parse_light_curve_range
+from app.commons.minor_planet_overview import describe_minor_planet
+from app.commons.planet_overview import get_ephemeris_datetime, night_template_values
 from app.commons.chart_scene import (
     build_cross_highlight,
     build_list_cross_highlight,
@@ -116,7 +110,6 @@ from app.commons.chart_scene import (
 
 from app.commons.dbupdate_utils import ask_dbupdate_permit
 from app.commons.coordinates import ra_to_str, dec_to_str
-from app.commons.solar_system_chart_utils import AU_TO_KM
 
 utc = dt_module.timezone.utc
 
@@ -224,25 +217,6 @@ def _get_apparent_magnitude_hg( H_absolute_magnitude, G_slope, body_earth_distan
         apparentMagnitude = None
 
     return apparentMagnitude
-
-
-class MinorPlanetData:
-    def __init__(self, orbit_period, ra, dec, mag, distance):
-        self.orbit_period = orbit_period
-        self.ra = ra
-        self.dec = dec
-        self.mag = mag
-        self.distance_au = distance / AU_TO_KM
-        self.distance = distance
-
-    def ra_str(self):
-        return ra_to_str(self.ra)
-
-    def dec_str(self):
-        return dec_to_str(self.dec)
-
-    def angular_diameter_seconds(self):
-        return self.angular_diameter * 180.0 * 60 * 60 / math.pi
 
 
 @main_minor_planet.route('/minor-planets', methods=['GET', 'POST'])
@@ -412,12 +386,8 @@ def minor_planet_seltab(minor_planet_id):
     if not seltab and request.args.get('embed'):
         seltab = session.get('minor_planet_embed_seltab', None)
 
-    if seltab == 'catalogue_data' or not seltab and embed == 'minor_planets':
+    if seltab in ('catalogue_data', 'visibility', 'light_curve') or not seltab and embed == 'minor_planets':
         return _do_redirect('main_minor_planet.minor_planet_catalogue_data', minor_planet)
-    if seltab == 'visibility':
-        return _do_redirect('main_minor_planet.minor_planet_visibility', minor_planet)
-    if seltab == 'light_curve':
-        return _do_redirect('main_minor_planet.minor_planet_light_curve', minor_planet)
 
     if show_observation_log():
         return _do_redirect('main_minor_planet.minor_planet_observation_log', minor_planet)
@@ -666,27 +636,24 @@ def minor_planet_chart_pdf(minor_planet_id):
 
 @main_minor_planet.route('/minor-planet/<string:minor_planet_id>/catalogue_data')
 def minor_planet_catalogue_data(minor_planet_id):
-    """View a minor_planet catalog info."""
+    """View the overview of a minor planet: its visibility in the night, next oppositions and light curve."""
     minor_planet = _get_minor_planet_by_url_id(minor_planet_id)
     if minor_planet is None:
         abort(404)
 
-    ts = load.timescale(builtin=True)
-    eph = load('de421.bsp')
-    sun, earth = eph['sun'], eph['earth']
-
-    mpc_minor_planet = find_mpc_minor_planet(minor_planet)
-
-    body = get_minor_planet_body(minor_planet, ts, sun, earth, mpc_minor_planet)
-
-    t = ts.now()
-
-    minor_planet_ra_ang, minor_planet_dec_ang, distance = earth.at(t).observe(body).radec()
-    mp_ra = minor_planet_ra_ang.radians
-    mp_dec = minor_planet_dec_ang.radians
-    mp_distance_km = distance.au * AU_TO_KM
-
-    minor_planet_data = MinorPlanetData(1000, mp_ra, mp_dec, minor_planet.eval_mag, mp_distance_km)
+    dt = get_ephemeris_datetime(request.args.get('dt'))
+    light_curve_range = parse_light_curve_range(request.args.get('range'))
+    city_name, lat, lon = resolve_chart_city_lat_lon()
+    overview = {}
+    mpc_minor_planet = find_mpc_minor_planet_or_none(minor_planet)
+    if mpc_minor_planet is not None:
+        overview = describe_minor_planet(minor_planet, mpc_minor_planet, dt, light_curve_range, lat, lon)
+        overview.update(night_template_values(overview['night'], dt, city_name))
+        for place in (overview['item'], *overview['events']):
+            if 'ra' in place:
+                place['constellation'] = Constellation.get_constellation_by_position(place['ra'], place['dec'])
+        overview['ra_str'] = ra_to_str(overview['item']['ra'])
+        overview['dec_str'] = dec_to_str(overview['item']['dec'])
 
     neo_approaches = []
     if minor_planet.is_neo:
@@ -711,7 +678,8 @@ def minor_planet_catalogue_data(minor_planet_id):
             ).first() is not None
 
     return render_template('main/solarsystem/minor_planet_info.html', type='catalogue_data', minor_planet=minor_planet,
-                           minor_planet_data=minor_planet_data, embed=embed, show_obs_log=show_obs_log,
+                           embed=embed, show_obs_log=show_obs_log, lang_code=get_site_lang_code(),
+                           light_curve_range=light_curve_range, light_curve_ranges=LIGHT_CURVE_RANGES, **overview,
                            is_observed=is_observed, neo_approaches=neo_approaches,
                            neo_imprecise_dist_au=NEO_IMPRECISE_DIST_AU)
 
@@ -739,80 +707,13 @@ def minor_planet_switch_observed_list(minor_planet_id):
 
 
 @main_minor_planet.route('/minor-planet/<string:minor_planet_id>/visibility', methods=['GET', 'POST'])
-def minor_planet_visibility(minor_planet_id):
-    """View visibility chart for a minor planet."""
-    minor_planet = _get_minor_planet_by_url_id(minor_planet_id)
-    if minor_planet is None:
-        abort(404)
-
-    embed = request.args.get('embed', None)
-    if embed:
-        session['minor_planet_embed_seltab'] = 'visibility'
-
-    # Resolve location and prepare visibility parameters
-    city_name, lat, lon = resolve_chart_city_lat_lon()
-    chart_theme = session.get('theme', 'dark')
-    chart_date = get_chart_datetime().strftime('%Y-%m-%d')
-
-    # Calculate rise/transit/set times
-    rise_transit_set = get_rise_transit_set_utc(
-        location_name=city_name,
-        latitude=lat,
-        longitude=lon,
-        elevation=0,
-        date_str=chart_date,
-        ra=minor_planet.cur_ra,
-        dec=minor_planet.cur_dec,
-        object_label=minor_planet.designation
-    )
-
-    show_obs_log = show_observation_log()
-
-    return render_template('main/solarsystem/minor_planet_info.html', type='visibility', minor_planet=minor_planet,
-                           embed=embed, show_obs_log=show_obs_log,
-                           location_city_name=city_name, location_lat=lat, location_lon=lon,
-                           chart_theme=chart_theme, chart_date=chart_date,
-                           rise_transit_set=rise_transit_set,
-                           )
-
-
 @main_minor_planet.route('/minor-planet/<string:minor_planet_id>/light-curve', methods=['GET'])
-def minor_planet_light_curve(minor_planet_id):
-    """View predicted light curve of a minor planet."""
+def minor_planet_old_tabs(minor_planet_id):
+    """The visibility and the light curve are parts of the overview now, the addresses are kept for old links."""
     minor_planet = _get_minor_planet_by_url_id(minor_planet_id)
     if minor_planet is None:
         abort(404)
-
-    embed = request.args.get('embed', None)
-    if embed:
-        session['minor_planet_embed_seltab'] = 'light_curve'
-
-    show_obs_log = show_observation_log()
-
-    return render_template('main/solarsystem/minor_planet_info.html', type='light_curve', minor_planet=minor_planet,
-                           embed=embed, show_obs_log=show_obs_log, chart_theme=session.get('theme', 'dark'),
-                           light_curve_range=parse_light_curve_range(request.args.get('range')),
-                           light_curve_ranges=LIGHT_CURVE_RANGES)
-
-
-@main_minor_planet.route('/minor-planet/<string:minor_planet_id>/light-curve-img', methods=['GET'])
-def minor_planet_light_curve_img(minor_planet_id):
-    minor_planet = _get_minor_planet_by_url_id(minor_planet_id)
-    if minor_planet is None or minor_planet.magnitude_H is None:
-        abort(404)
-
-    mpc_minor_planet = find_mpc_minor_planet(minor_planet)
-    if mpc_minor_planet is None:
-        abort(404)
-
-    cursor_dt = get_chart_datetime().astimezone(utc)
-    dates = light_curve_dates(cursor_dt, parse_light_curve_range(request.args.get('range')))
-    magnitudes = eval_minor_planet_light_curve(mpc_minor_planet, minor_planet.magnitude_H, minor_planet.magnitude_G, dates,
-                                               minor_planet=minor_planet)
-    svg = create_light_curve_svg(dates, magnitudes, cursor_dt=cursor_dt, theme=request.args.get('theme', 'dark'),
-                                 title=minor_planet.designation, x_label=gettext('Date'),
-                                 y_label=gettext('Magnitude'))
-    return Response(svg, mimetype='image/svg+xml')
+    return _do_redirect('main_minor_planet.minor_planet_catalogue_data', minor_planet, range=request.args.get('range'))
 
 
 @main_minor_planet.route('/minor_planet/<string:minor_planet_id>/observation-log', methods=['GET', 'POST'])
@@ -903,14 +804,14 @@ def minor_planet_observation_log_delete(minor_planet_id):
     return redirect(url_for('main_minor_planet.minor_planet_observation_log', minor_planet_id=minor_planet_id, back=back, back_id=back_id))
 
 
-def _do_redirect(url, minor_planet, splitview=False, fullscreen=False):
+def _do_redirect(url, minor_planet, splitview=False, fullscreen=False, **kwargs):
     back = request.args.get('back')
     back_id = request.args.get('back_id')
     embed = request.args.get('embed', None)
     fullscreen = 'true' if fullscreen else request.args.get('fullscreen')
     splitview = 'true' if splitview else request.args.get('splitview')
     dt = request.args.get('dt')
-    return redirect(url_for(url, minor_planet_id=minor_planet.url_id(), back=back, back_id=back_id, fullscreen=fullscreen, splitview=splitview, embed=embed, dt=dt))
+    return redirect(url_for(url, minor_planet_id=minor_planet.url_id(), back=back, back_id=back_id, fullscreen=fullscreen, splitview=splitview, embed=embed, dt=dt, **kwargs))
 
 
 def _check_in_mag_interval(mag, mag_interval):

@@ -45,7 +45,7 @@ class PlanetEventsTestCase(unittest.TestCase):
         self.assertIsNone(planet_course('pluto', date(2026, 1, 1), *PRAGUE)['course'])
 
     def test_rise_culmination_and_set(self):
-        jupiter = planet_nights(*PRAGUE, night_start(date(2026, 1, 10), PRAGUE[1]))['planets']['jupiter']
+        jupiter = planet_nights(*PRAGUE, night_start(date(2026, 1, 10), PRAGUE[1]))['bodies']['jupiter']
         self.assertLess(jupiter['rise'], jupiter['culmination'])
         self.assertLess(jupiter['culmination'], jupiter['set'])
         self.assertAlmostEqual((jupiter['set'] - jupiter['rise']).total_seconds() / 3600, 16.1, delta=0.3)

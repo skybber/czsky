@@ -38,9 +38,7 @@
                             <div class="po-name">{{ item.planet.get_localized_name() }}</div>
                             <div>{{ '%.1f' | format(look.mag) }} mag
                                 {%- if item.constellation %} · {{ item.constellation.name | title }}{% endif %}</div>
-                            <div class="po-muted">
-                                {%- if look.mag <= 5 %}{{ _('Naked eye') }}{% elif look.mag <= 9 %}{{ _('Binoculars') }}{% else %}{{ _('Large telescope') }}{% endif %}
-                                · ⌀ {{ '%.1f' | format(look.diameter) }}″ · {{ _('illuminated %(percent)s %%', percent=(look.illuminated * 100) | round | int) }}</div>
+                            <div class="po-muted">⌀ {{ '%.1f' | format(look.diameter) }}″ · {{ _('illuminated %(percent)s %%', percent=(look.illuminated * 100) | round | int) }}</div>
                             <div class="po-muted">{{ '%.2f' | format(item.distance_au) }} au · {{ _('%(angle)s° from the Sun', angle=look.elongation | round | int) }}</div>
                         </div>
                         <div class="po-night">

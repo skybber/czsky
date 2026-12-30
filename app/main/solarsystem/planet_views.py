@@ -56,9 +56,9 @@ from app.commons.dso_utils import CHART_PLANET_PREFIX
 
 from ... import csrf
 from app.commons.coordinates import ra_to_str, dec_to_str
-from app.commons.planet_moon_events import MAX_SUN_ALT_DEG, MIN_PLANET_ALT_DEG, MOON_SYSTEMS, current_night, night_start
+from app.commons.planet_moon_events import MOON_SYSTEMS, current_night, night_start
 from app.commons.planet_events import course_graph, planet_course
-from app.commons.planet_overview import DISK_BOX, altitude_path, describe_appearance, planet_nights, sky_stops
+from app.commons.planet_overview import DISK_BOX, altitude_path, describe_appearance, get_ephemeris_datetime, night_template_values, planet_nights
 from app.commons.solar_system_chart_utils import (
     AU_TO_KM,
     get_solsys_bodies,
@@ -72,8 +72,6 @@ utc = dt_module.timezone.utc
 main_planet = Blueprint('main_planet', __name__)
 
 
-# Years covered by the ephemeris with a margin for the course of the next months
-EPHEMERIS_YEARS = (1901, 2047)
 MAX_PLANET_EVENTS = 10
 # Field of the map with an approach of two bodies in degrees
 APPROACH_MAP_FSZ = 15
@@ -240,7 +238,7 @@ def _describe_planets(planets, dt):
         name = planet.iau_code.lower()
         body = bodies[name]
         items.append({
-            **night['planets'][name],
+            **night['bodies'][name],
             'planet': planet,
             'name': name,
             'look': describe_appearance(body, bodies['sun']),
@@ -248,17 +246,9 @@ def _describe_planets(planets, dt):
             'dec': body.dec,
             'distance_au': body.distance / AU_TO_KM,
             'constellation': Constellation.get_constellation_by_position(body.ra, body.dec),
-            'altitude_path': altitude_path(night['planets'][name]['altitudes'], 300, 60),
+            'altitude_path': altitude_path(night['bodies'][name]['altitudes'], 300, 60),
         })
-    return items, {
-        'night': night,
-        'sky_stops': sky_stops(night['sun_altitudes']),
-        'now_offset': (dt - night['from']) / (night['to'] - night['from']),
-        'city_name': city_name,
-        'min_alt': MIN_PLANET_ALT_DEG,
-        'max_sun_alt': MAX_SUN_ALT_DEG,
-        'lang_code': get_site_lang_code(),
-    }
+    return items, {**night_template_values(night, dt, city_name), 'lang_code': get_site_lang_code()}
 
 
 @main_planet.route('/planets', methods=['GET', 'POST'])
@@ -425,9 +415,7 @@ def planet_catalogue_data(planet_iau_code):
     if embed:
         session['planet_embed_seltab'] = 'catalogue_data'
 
-    dt = _get_request_datetime_utc(request.args.get('dt'))
-    if not EPHEMERIS_YEARS[0] <= dt.year <= EPHEMERIS_YEARS[1]:
-        dt = datetime.now(utc)
+    dt = get_ephemeris_datetime(request.args.get('dt'))
 
     (item,), night_context = _describe_planets([planet], dt)
     name = item['name']

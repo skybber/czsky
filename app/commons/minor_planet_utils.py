@@ -119,7 +119,7 @@ def find_mpc_minor_planet(minor_planet):
     return get_all_mpc_minor_planets().loc[mpc_designation]
 
 
-def _find_mpc_minor_planet_or_none(minor_planet):
+def find_mpc_minor_planet_or_none(minor_planet):
     try:
         return find_mpc_minor_planet(minor_planet)
     except KeyError:
@@ -323,7 +323,7 @@ def update_minor_planets_positions(show_progress=False):
     i = 0
 
     for minor_planet in MinorPlanet.query.all():
-        mpc_mplanet = _find_mpc_minor_planet_or_none(minor_planet)
+        mpc_mplanet = find_mpc_minor_planet_or_none(minor_planet)
         if mpc_mplanet is not None:
             _calculate_minor_planet_current_values(minor_planet, mpc_mplanet, ts, eph, t, constellation_at)
             minor_planets.append(minor_planet)
@@ -375,7 +375,7 @@ def update_minor_planets_brightness(show_progress=False):
     i = 0
 
     for minor_planet in MinorPlanet.query.all():
-        mpc_minor_planet = _find_mpc_minor_planet_or_none(minor_planet)
+        mpc_minor_planet = find_mpc_minor_planet_or_none(minor_planet)
         if mpc_minor_planet is not None and _calculate_minor_planet_brightness(
                 minor_planet, mpc_minor_planet, ts, sun, earth, t):
             minor_planets.append(minor_planet)
@@ -412,7 +412,7 @@ def update_minor_planets_elements_from_mpc(show_progress=False):
     missing = 0
     try:
         for i, minor_planet in enumerate(minor_planets, start=1):
-            mpc_minor_planet = _find_mpc_minor_planet_or_none(minor_planet)
+            mpc_minor_planet = find_mpc_minor_planet_or_none(minor_planet)
             if mpc_minor_planet is None:
                 missing += 1
                 continue
@@ -460,7 +460,7 @@ def update_neo_positions(update_elements=False):
     updated = 0
     try:
         for minor_planet in neos:
-            mpc_minor_planet = _find_mpc_minor_planet_or_none(minor_planet)
+            mpc_minor_planet = find_mpc_minor_planet_or_none(minor_planet)
             if mpc_minor_planet is None:
                 continue
             if update_elements:
