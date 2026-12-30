@@ -4432,3 +4432,27 @@ msgstr "Noc, viditelnost a přiblížení platí pro místo %(place)s: planeta a
 
 msgid "The highlighted parts of the graphs are the time when the planet is observable at night, dots are oppositions or greatest elongations."
 msgstr "Zvýrazněné části grafů jsou období, kdy je planeta v noci pozorovatelná, tečky jsou opozice nebo největší elongace."
+
+msgid "mercury"
+msgstr "merkur"
+
+msgid "venus"
+msgstr "venuše"
+
+msgid "mars"
+msgstr "mars"
+
+msgid "jupiter"
+msgstr "jupiter"
+
+msgid "saturn"
+msgstr "saturn"
+
+msgid "uranus"
+msgstr "uran"
+
+msgid "neptune"
+msgstr "neptun"
+
+msgid "pluto"
+msgstr "pluto"

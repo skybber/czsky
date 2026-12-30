@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
 
+from flask_babel import force_locale
+
 from app import create_app, db
 from app.models import BODY_KEY_DICT, Planet
 from config import TestingConfig
@@ -32,6 +34,14 @@ class PlanetPagesTestCase(unittest.TestCase):
     def test_list(self):
         html = self.client.get('/planets').get_data(as_text=True)
         self.assertEqual(html.count('class="po-row"'), len(BODY_KEY_DICT))
+
+    def test_localized_names(self):
+        names = {'cs': ['Merkur', 'Venuše', 'Mars', 'Jupiter', 'Saturn', 'Uran', 'Neptun', 'Pluto'],
+                 'en': [code.capitalize() for code in BODY_KEY_DICT]}
+        for locale, expected in names.items():
+            with self.app.test_request_context(), force_locale(locale):
+                self.assertEqual([Planet(iau_code=code).get_localized_name() for code in BODY_KEY_DICT], expected)
+                self.assertEqual([Planet.get_by_locale_name(name).iau_code for name in expected], list(BODY_KEY_DICT))
 
     def test_overview(self):
         for name in BODY_KEY_DICT:

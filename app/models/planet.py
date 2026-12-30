@@ -2,7 +2,7 @@ from functools import lru_cache
 
 from .. import db
 
-from flask_babel import gettext
+from flask_babel import lazy_gettext
 from skyfield.api import load
 
 BODY_KEY_DICT = {
@@ -14,6 +14,18 @@ BODY_KEY_DICT = {
     'uranus': 'URANUS_BARYCENTER',
     'neptune': 'NEPTUNE_BARYCENTER',
     'pluto': 'PLUTO_BARYCENTER'
+}
+
+# The names have to be written out, Babel drops translations of texts which it does not find in the code.
+PLANET_NAMES = {
+    'mercury': lazy_gettext('mercury'),
+    'venus': lazy_gettext('venus'),
+    'mars': lazy_gettext('mars'),
+    'jupiter': lazy_gettext('jupiter'),
+    'saturn': lazy_gettext('saturn'),
+    'uranus': lazy_gettext('uranus'),
+    'neptune': lazy_gettext('neptune'),
+    'pluto': lazy_gettext('pluto'),
 }
 
 ALL_LOCALE_NAMES = [
@@ -48,7 +60,7 @@ class Planet(db.Model):
         return _get_planet_ephemeris()[BODY_KEY_DICT[self.iau_code.lower()]]
 
     def get_localized_name(self):
-        return gettext(self.iau_code).capitalize()
+        return str(PLANET_NAMES[self.iau_code.lower()]).capitalize()
 
     @classmethod
     def get_all(cls):
