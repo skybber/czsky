@@ -130,7 +130,9 @@ def get_tool_definitions():
     for name in READ_TOOLS + WRITE_TOOLS:
         custom = CUSTOM_DEFINITIONS.get(name)
         if custom:
-            schema, description = custom['parameters'], custom['description']
+            schema, description = copy.deepcopy(custom['parameters']), custom['description']
+            if name == chat_dso_search.DSO_FIND:
+                schema['properties']['source']['description'] = chat_dso_search.get_source_description()
         else:
             schema, description = copy.deepcopy(_mcp_tools[name].inputSchema), _mcp_tools[name].description
             schema.get('properties', {}).pop('user_id', None)

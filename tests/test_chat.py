@@ -15,6 +15,8 @@ from app.models import (
     Constellation,
     DeepskyObject,
     DoubleStar,
+    DsoList,
+    DsoListItem,
     Location,
     MinorPlanet,
     ObservingSession,
@@ -439,6 +441,24 @@ class ChatTestCase(unittest.TestCase):
             self.assertEqual(['GAM AND'], [item['name'] for item in found['results']])
             self.assertEqual(3, chat_dso_search.find_double_stars({}, self.admin_id)['total'])
 
+    def test_find_in_observing_list(self):
+        with self.app.app_context():
+            faint = DeepskyObject(name='Sh2-155', type='BN', ra=6.0, dec=1.09, mag=100.0)
+            herschel = DsoList(name='Herschel400', long_name='Herschel 400 list', hidden=False)
+            db.session.add_all([faint, herschel, DsoList(name='secret', long_name='Secret', hidden=True)])
+            db.session.flush()
+            for item_id, dso in enumerate((DeepskyObject.query.filter_by(name='M13').one(), faint)):
+                db.session.add(DsoListItem(dso_list_id=herschel.id, dso_id=dso.id, item_id=item_id))
+            db.session.commit()
+            for source in ('Herschel400', 'Herschel 400', 'herschel 400 list'):
+                found = chat_dso_search.find_dsos({'source': source}, self.admin_id)['results']
+                self.assertEqual([5.8, 'unknown'], [item['magnitude'] for item in found])
+            with self.assertRaisesRegex(ValueError, 'Herschel 400 list'):
+                chat_dso_search.find_dsos({'source': 'nonsense'}, self.admin_id)
+            description = chat_dso_search.get_source_description()
+        self.assertIn('Herschel 400 list', description)
+        self.assertNotIn('Secret', description)
+
     def test_wrong_magnitudes_are_ignored(self):
         with self.app.app_context():
             db.session.add(DeepskyObject(name='PGC33611', type='GX', ra=0.18, dec=0.72, mag=1.3, major_axis=21))
@@ -517,6 +537,10 @@ class ChatTestCase(unittest.TestCase):
             m31 = next(item for item in found['results'] if item['name'] == 'M 31')
             self.assertGreater(m31['bestAltitudeDeg'], 70)
             self.assertTrue(found['darkWindow'].startswith('18:0'), found['darkWindow'])
+            by_altitude = chat_dso_search.find_dsos(
+                {'date': '2026-12-29', 'location': '50.0,15.0', 'sort': 'altitude', 'max_results': 1}, self.admin_id)
+            self.assertEqual(['M 31'], [item['name'] for item in by_altitude['results']])
+            self.assertIn('1 highest', by_altitude['note'])
             everything = chat_dso_search.find_dsos({}, self.admin_id)
             self.assertEqual(3, everything['total'])
             self.assertEqual(1, chat_dso_search.find_dsos({'dso_type': 'GX', 'maglim': 5}, self.admin_id)['total'])

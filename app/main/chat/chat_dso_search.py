@@ -4,6 +4,7 @@ Unlike the tools of the MCP server it can tell what is visible on a given night 
 would have to ask for the visibility of each object otherwise.
 """
 
+import re
 from datetime import timedelta
 
 import numpy as np
@@ -19,6 +20,8 @@ DEFAULT_MIN_ALTITUDE = 20
 DEFAULT_RESULTS = 12
 MAX_RESULTS = 20
 SAMPLE_MINUTES = 20
+# The catalogues use 100 for an unknown magnitude
+UNKNOWN_MAG = 90
 
 # Suggestions for a night without a source: too large or sparse groups are not a target for a telescope
 MAX_SUGGESTED_SIZE_ARCSEC = 90 * 60
@@ -28,11 +31,16 @@ WRONG_GALAXY_SIZE_ARCSEC = 60
 # Suggested double stars, unless the parameters say otherwise: easy for a small telescope
 SUGGESTED_DOUBLE_STARS = {'mag_max': 8, 'separation_min': 2, 'separation_max': 120, 'delta_mag_max': 3}
 
+SOURCE_DESCRIPTION = 'WL = wishlist of the user, M = Messier, NGC, IC... or a name of an observing list; ' \
+                     'omit for all objects.'
+
 _NIGHT_PARAMETERS = {
     'date': {'type': 'string', 'description': 'Evening date of the night, YYYY-MM-DD'},
     'location': {'type': 'string', 'description': 'Location id or "lat,lon", used with date'},
     'min_altitude': {'type': 'number', 'description': 'Minimal altitude in degrees, default 20'},
     'max_results': {'type': 'integer', 'description': 'Default 12, at most 20'},
+    'sort': {'type': 'string', 'enum': ['brightness', 'altitude'],
+             'description': 'altitude = the highest in the sky first, used with date; default brightness'},
 }
 
 DEFINITIONS = {
@@ -47,8 +55,7 @@ DEFINITIONS = {
                              'description': 'Galaxy, globular cluster, open cluster, nebula, planetary nebula'},
                 'maglim': {'type': 'number', 'description': 'Faintest magnitude'},
                 'constellation': {'type': 'string', 'description': 'IAU code, e.g. Ori'},
-                'source': {'type': 'string',
-                           'description': 'WL = wishlist of the user, M = Messier, NGC, IC...; omit for all objects'},
+                'source': {'type': 'string', 'description': SOURCE_DESCRIPTION},
                 'not_observed': {'type': 'boolean', 'description': 'Only objects not observed by the user yet'},
                 **_NIGHT_PARAMETERS,
             },
@@ -94,6 +101,33 @@ def _get_iau_code(constellation_id):
     return constellation.iau_code if constellation else None
 
 
+def get_source_description():
+    """Description of the source parameter with the observing lists which are in the database."""
+    from app.models import DsoList
+
+    names = [dso_list.long_name or dso_list.name
+             for dso_list in DsoList.query.filter(DsoList.hidden.is_not(True)).order_by(DsoList.id)]
+    return SOURCE_DESCRIPTION + (f' Observing lists: {", ".join(names)}.' if names else '')
+
+
+def _normalize_name(name):
+    return re.sub(r'[^a-z0-9]', '', (name or '').casefold())
+
+
+def _find_dso_list_id(source):
+    from app.models import DsoList
+
+    key = _normalize_name(source)
+    lists = DsoList.query.filter(DsoList.hidden.is_not(True)).order_by(DsoList.id).all()
+    names = [(dso_list.id, _normalize_name(name)) for dso_list in lists for name in (dso_list.name, dso_list.long_name)]
+    exact = {list_id for list_id, name in names if key and name == key}
+    similar = exact or {list_id for list_id, name in names if len(key) >= 3 and name and (key in name or name in key)}
+    if len(similar) != 1:
+        available = ', '.join(dso_list.long_name or dso_list.name for dso_list in lists)
+        raise ValueError(f'Unknown source {source}. Use WL, a catalogue code like M or NGC, or a list: {available}')
+    return similar.pop()
+
+
 def _build_dso_query(arguments, user_id):
     from app.models import (
         Catalogue,
@@ -105,27 +139,27 @@ def _build_dso_query(arguments, user_id):
         WishListItem,
     )
 
-    query = DeepskyObject.query.filter(
-        DeepskyObject.mag < 90,
-        ~and_(
-            DeepskyObject.type == 'GX',
-            DeepskyObject.mag < WRONG_GALAXY_MAG,
-            db.func.coalesce(DeepskyObject.major_axis, 0) < WRONG_GALAXY_SIZE_ARCSEC,
-        ),
-    )
-
     source = str(arguments.get('source') or arguments.get('obj_source') or '').strip()
+    catalogue_id = Catalogue.get_catalogue_id_by_cat_code(source) if source else None
+    is_list = bool(source) and source.upper() != 'WL' and not catalogue_id
+
+    query = DeepskyObject.query.filter(~and_(
+        DeepskyObject.type == 'GX',
+        DeepskyObject.mag < WRONG_GALAXY_MAG,
+        db.func.coalesce(DeepskyObject.major_axis, 0) < WRONG_GALAXY_SIZE_ARCSEC,
+    ))
+    if not is_list or arguments.get('maglim') is not None:
+        # Objects of a list are wanted even if their magnitude is not known
+        query = query.filter(DeepskyObject.mag < UNKNOWN_MAG)
+
     if source.upper() == 'WL':
         wished = db.session.query(WishListItem.dso_id).join(WishListItem.wish_list) \
             .filter(WishList.user_id == user_id, WishListItem.dso_id.is_not(None))
         query = query.filter(DeepskyObject.id.in_(wished))
-    elif source.startswith('dso_list:') and source[9:].isdigit():
-        listed = db.session.query(DsoListItem.dso_id).filter(DsoListItem.dso_list_id == int(source[9:]))
+    elif is_list:
+        listed = db.session.query(DsoListItem.dso_id).filter(DsoListItem.dso_list_id == _find_dso_list_id(source))
         query = query.filter(DeepskyObject.id.in_(listed))
-    elif source:
-        catalogue_id = Catalogue.get_catalogue_id_by_cat_code(source)
-        if not catalogue_id:
-            raise ValueError(f'Unknown source {source}')
+    elif catalogue_id:
         query = query.filter(DeepskyObject.catalogue_id == catalogue_id)
     else:
         # Other designations of the same object are not listed
@@ -154,7 +188,7 @@ def _build_dso_query(arguments, user_id):
             DeepskyObject.id.notin_(observed_masters),
             or_(DeepskyObject.master_id.is_(None), DeepskyObject.master_id.notin_(observed)),
         )
-    return query.order_by(DeepskyObject.mag, DeepskyObject.id)
+    return query.order_by(DeepskyObject.mag.nullslast(), DeepskyObject.id)
 
 
 def _compute_altitudes(ra, dec, latitude, longitude, times):
@@ -173,7 +207,7 @@ def _serialize_dso(dso):
         'name': dso.denormalized_name(),
         'commonName': dso.common_name or None,
         'type': dso.type,
-        'magnitude': round(dso.mag, 1),
+        'magnitude': round(dso.mag, 1) if dso.mag is not None and dso.mag < UNKNOWN_MAG else 'unknown',
         'constellation': _get_iau_code(dso.constellation_id),
         'sizeArcmin': round(dso.major_axis / 60, 1) if dso.major_axis else None,
     }
@@ -273,6 +307,8 @@ def _find(query, arguments, user_id, serialize, get_position):
         altitudes = _compute_altitudes(positions[:, 0], positions[:, 1], latitude, longitude, times)
         visible = np.flatnonzero(altitudes.max(axis=1) >= min_altitude)
         total = len(visible)
+        if arguments.get('sort') == 'altitude':
+            visible = visible[np.argsort(-altitudes[visible].max(axis=1), kind='stable')]
         for i in visible[:count]:
             above = np.flatnonzero(altitudes[i] >= min_altitude)
             best = int(altitudes[i].argmax())
@@ -288,7 +324,7 @@ def _find(query, arguments, user_id, serialize, get_position):
     moonless = moonless_windows(twilight['darkFrom'], twilight['darkTo'], moon['upIntervals'])
     return {
         'total': total,
-        'note': _get_count_note(total, len(results)),
+        'note': _get_count_note(total, len(results), 'highest' if arguments.get('sort') == 'altitude' else 'brightest'),
         'date': day.isoformat(),
         'location': observer['name'],
         'darkWindow': f'{to_local(dark_from)}-{to_local(dark_to)}',
@@ -304,10 +340,10 @@ def _find(query, arguments, user_id, serialize, get_position):
     }
 
 
-def _get_count_note(total, shown):
+def _get_count_note(total, shown, order='brightest'):
     if total <= shown:
         return None
-    return f'{total} objects match, only the {shown} brightest are listed. The others match as well.'
+    return f'{total} objects match, only the {shown} {order} are listed. The others match as well.'
 
 
 def _format_intervals(indices, times, to_local):
