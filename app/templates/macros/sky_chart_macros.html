@@ -2822,7 +2822,8 @@
                 $('#minuteInput').val(date.getMinutes());
                 $('#secondInput').val(date.getSeconds());
                 if (syncCalChartDateTime) {
-                    $('#cal_chart_date_time').calendar('set date', date);
+                    // Only shows the time of the map, its onChange would load the map again
+                    $('#cal_chart_date_time').calendar('set date', date, true, false);
                 }
             }
         }

@@ -70,6 +70,8 @@
         }
         this.fullScreenWrapperId = fullScreenWrapperId || 'fullscreen-wrapper';
         this.basePageDormant = false;
+        this.sceneLoadFailures = 0;
+        this.maxSceneRetries = 4;
         this.basePageDormantDisplays = null;
         this.basePageDormantBackground = '';
         this.mirrorX = !!mirror_x;
@@ -1053,6 +1055,9 @@
             this.sceneData = data;
             this.trajectoryLoader.handleScene(data);
             this._applySceneContext(data);
+            // Centering on the object has started a new load, which finishes the work (and owns the
+            // isReloadingImage guard).
+            if (epoch !== this.sceneRequestEpoch) return;
             this._applyPinnedHighlight();
             this.mwSelectionRevision += 1;
             if (!this.zoomAnim && data && data.meta && Number.isFinite(data.meta.maglim)) {
@@ -1085,17 +1090,23 @@
             if (this.useCurrentTime && this.onChartTimeChangedCallback) {
                 this.onChartTimeChangedCallback.call(this, this.sceneFrameTimeISO);
             }
-            this.isReloadingImage = false;
+            this.sceneLoadFailures = 0;
+            if (epoch === this.sceneRequestEpoch) {
+                this.isReloadingImage = false;
+            }
         }).fail(() => {
-            this.isReloadingImage = false;
             if (epoch !== this.sceneRequestEpoch) return;
+            this.isReloadingImage = false;
+            this.sceneLoadFailures = (this.sceneLoadFailures || 0) + 1;
             this._handleSceneContextFailure();
-            // Retry once after 600 ms – Chrome mobile can abort XHR during split view transition
-            if (!this._sceneRetryTimer) {
+            if (epoch !== this.sceneRequestEpoch) return;
+            // Chrome mobile can abort XHR during split view transition. Only a few attempts with growing
+            // delays, a server in trouble must not be flooded; the next move of the map tries again.
+            if (!this._sceneRetryTimer && this.sceneLoadFailures <= this.maxSceneRetries) {
                 this._sceneRetryTimer = setTimeout(() => {
                     this._sceneRetryTimer = null;
                     this.forceReloadImage();
-                }, 600);
+                }, 600 * Math.pow(2, this.sceneLoadFailures - 1));
             }
         });
     };
