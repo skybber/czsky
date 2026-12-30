@@ -150,6 +150,7 @@
         this.pinnedHighlight = context && context.object
             ? this._buildPinnedHighlight(context.object.label, context.object) : null;
         this.contextFocusPending = !!(focus && isChanged && context && context.isObject);
+        this.listFocusPending = !!(focus && isChanged && context && !context.isObject);
         this.contextTarget = null;
         this.hasObject = false;
         // Centering loads the scene as well
@@ -174,6 +175,44 @@
         return true;
     };
 
+    // Part of the field from its center in which an object counts as visible
+    const VISIBLE_FIELD_PART = 0.4;
+
+    function toVector(pos) {
+        return [Math.cos(pos.dec) * Math.cos(pos.ra), Math.cos(pos.dec) * Math.sin(pos.ra), Math.sin(pos.dec)];
+    }
+
+    function angularDistanceDeg(a, b) {
+        const u = toVector(a);
+        const v = toVector(b);
+        const cos = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+        return Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI;
+    }
+
+    // A short list (session plan, wishlist) can have all its objects outside of the view, it would look
+    // as if the map did not show it. Move to their middle then, otherwise the view stays.
+    SkyScene.prototype._focusList = function (highlights) {
+        if (!this.listFocusPending) return;
+        this.listFocusPending = false;
+        const items = highlights.filter((hl) => hl && Number.isFinite(hl.ra) && Number.isFinite(hl.dec));
+        const center = this._viewCenterToEquatorial(this.viewCenter.phi, this.viewCenter.theta);
+        if (!items.length || !center) return;
+        const radius = this.fieldSizes[this.fldSizeIndex] * VISIBLE_FIELD_PART;
+        const isAnyVisible = (from) => items.some((item) => angularDistanceDeg(from, item) < radius);
+        if (isAnyVisible(center)) return;
+
+        const sum = items.map(toVector).reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
+        const middle = {
+            ra: (Math.atan2(sum[1], sum[0]) + 2 * Math.PI) % (2 * Math.PI),
+            dec: Math.atan2(sum[2], Math.hypot(sum[0], sum[1])),
+        };
+        const nearest = items.reduce((best, item) =>
+            (angularDistanceDeg(center, item) < angularDistanceDeg(center, best) ? item : best));
+        // The middle of objects scattered over the sky can be empty
+        const target = isAnyVisible(middle) ? middle : { ra: nearest.ra, dec: nearest.dec };
+        this._centerOnTarget(target, false);
+    };
+
     // Called with every loaded scene before it is drawn.
     SkyScene.prototype._applySceneContext = function (scene) {
         const context = this.sceneContext;
@@ -187,6 +226,7 @@
             const isMarkedTwice = highlights.length > 1 && !('dashed' in highlights[0])
                 && highlights.slice(1).some((hl) => normalizedId(hl) === normalizedId(highlights[0]));
             objects.highlights = isMarkedTwice ? highlights.slice(1) : highlights;
+            this._focusList(objects.highlights);
         } else if (this.pickedOverTrajectory) {
             // The green cross belongs to the picked object, the comet gets the one of list objects.
             objects.highlights = highlights.map((hl) => (hl && hl.shape === 'cross' && !('dashed' in hl)
