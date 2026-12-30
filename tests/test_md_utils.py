@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from app import create_app
-from app.commons.md_utils import parse_extended_commonmark
+from app.commons.md_utils import EXPANDING_DSOS, parse_extended_commonmark
 from app.models import DeepskyObject
 
 
@@ -26,6 +26,10 @@ class MarkdownDsoLinksTestCase(unittest.TestCase):
 
         self.assertIn('href="/deepskyobject/NGC1/seltab"', rendered)
         self.assertNotIn('data-embed-map-url', rendered)
+
+    def test_minkowski_nebula_is_not_messier_object(self):
+        names = [m.group(2) for m in EXPANDING_DSOS.finditer(' M 1-4, M 1, NGC 7331, M 45-46')]
+        self.assertEqual(['M 1-4', 'M 1', 'NGC 7331', 'M 45'], names)
 
     def test_chart_embedded_dso_link_selects_object_on_map(self):
         rendered = self._render_dso_link(

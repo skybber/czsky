@@ -2,6 +2,7 @@ import json
 import unittest
 from datetime import datetime, timedelta
 from unittest import mock
+from urllib.parse import unquote
 
 import redis
 
@@ -169,6 +170,20 @@ class ChatTestCase(unittest.TestCase):
         events = self._send([[{'content': 'M 31 a **M13**, '}, {'content': 'ale ne M99, M310 ani <b>NGC1</b>'}]])
         self.assertEqual({'M 31': '/deepskyobject/M31/seltab', 'M13': '/deepskyobject/M13/seltab'}, events[-1]['links'])
         self.assertEqual({'M31': '/deepskyobject/M31/seltab'}, self._propose_plan(queries=['M31'])['links'])
+
+    def test_links_of_dso_catalogues(self):
+        with self.app.app_context():
+            for name in ('M1', 'M1-4', 'Vy1-1', 'PK194+2.1', 'Sh2-155', 'Do3', 'B9'):
+                db.session.add(DeepskyObject(name=name, type='PN', ra=1.0, dec=0.5, mag=12.0))
+            db.session.add(DeepskyObject(name='QSO1229+0203', common_name='3C 273', type='QSO', ra=3.2, dec=0.03, mag=12.8))
+            db.session.commit()
+        with self.app.test_request_context('/'):
+            links = chat_links.find_object_links(
+                'Vy 1-1, M 1-4, PK 194+2.1, Sh2-155, 3C 273 a M 1. Do 3 hodin, B 9,5, M 1-999, Vy 1-12.')
+        self.assertEqual({
+            'Vy 1-1': 'Vy1-1', 'M 1-4': 'M1-4', 'PK 194+2.1': 'PK194+2.1', 'Sh2-155': 'Sh2-155',
+            '3C 273': 'QSO1229+0203', 'M 1': 'M1',
+        }, {name: unquote(url.split('/')[2]) for name, url in links.items()})
 
     def test_links_of_other_objects(self):
         with self.app.app_context():

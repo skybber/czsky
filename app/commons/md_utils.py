@@ -12,7 +12,8 @@ from .sky_object_wrapper import SkyObjectWrapper
 
 EXPAND_IMG_DIR_FUNC = re.compile(r'\!\[(.*?)\]\((\$IMG_DIR(.*?))\)')
 NO_EXPAND = re.compile(r'(\[.*?\]\(.*?\))|(src=".*)')
-EXPANDING_DSOS = re.compile(r'(\W)((M|Abell|NGC|IC|PGC|UGC)\s*\d+)')
+# M 1-4 is a planetary nebula of the Minkowski catalogue, not M 1
+EXPANDING_DSOS = re.compile(r'(\W)(M\s*[1-4]-\d+|(M|Abell|NGC|IC|PGC|UGC)\s*\d+)')
 
 
 def parse_extended_commonmark(md_text, ignore_name, ext_url_params, embed=None):

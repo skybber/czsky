@@ -90,7 +90,7 @@
         // Not a part of a longer name, and not "M 59 %", which is the phase of the Moon
         const pattern = new RegExp('(?<![\\p{L}\\d])(' + names.map(function (name) {
             return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        }).join('|') + ')(?![\\p{L}\\d]|\\s*%)', 'u');
+        }).join('|') + ')(?![\\p{L}\\d]|-\\d|\\s*%)', 'u');
         text.split(pattern).forEach(function (part, i) {
             if (i % 2) {
                 parent.appendChild(createPageLink(part, links[part]));

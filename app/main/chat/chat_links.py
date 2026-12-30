@@ -6,6 +6,7 @@ from flask import url_for
 
 from app.commons.greek import GREEK_TO_LAT
 from app.commons.md_utils import find_dso_links
+from app.commons.search_sky_object_utils import search_dsos
 from app.models import Comet, DoubleStar, MinorPlanet, Planet, Supernova
 
 # Czech names with their usual endings, English names
@@ -40,6 +41,24 @@ _NUMBERED_BAYER_PATTERN = re.compile(r'([A-Z][a-z]{1,2}) [\d,]+ ([A-Z][A-Za-z]{2
 _FLAMSTEED_PATTERN = re.compile(r'(?<!\w)\d{1,3} [A-Z][A-Za-z]{2}(?!\w)')
 _STAR_NAME_PATTERN = re.compile(r'(?<!\w)[A-Z][a-z]{3,}(?!\w)')
 _DOUBLE_STAR_CATALOGUE_PATTERN = re.compile(r'(?<!\w)(STFA|STFB|STF|STTA|STT|BU|HJ|SHJ|AGC|COU) ?(\d+)(?!\w)')
+
+# Designations of DSOs which the common parser does not know. All of them are checked in the database, but prefixes
+# which are common words or abbreviations are left out, e.g. "Do 3" is a cluster and "until 3" in Czech.
+_DSO_PATTERNS = (
+    # Vy 1-1, Hen 2-459, K 3-35, Sh2-155
+    re.compile(r'(?<![\w-])[A-Z][A-Za-z]{0,5} ?\d{1,2}-\d{1,3}[a-z]?(?![\w-])'),
+    # PK 194+2.1, PN G138.8+02.8
+    re.compile(r'(?<![\w-])(?:PK|PNG|PN G) ?\d{1,3}(?:\.\d+)?[+-]\d{1,2}(?:\.\d+)?(?!\w)'),
+    re.compile(r'(?<![\w-])(?:Abell|Antalova|Apriamasvili|Archinal|Arp|ARP|Auner|Ba|Bark|Barnard|Basel|Berk|Biur|'
+               r'Blanco|BOBN|Bochum|BV|Ced|Collinder|Cr|CTB|Czernik|Danks|DdDm|DeHt|Djorgovski|DoDz|DWB|EGB|Frolov|'
+               r'Graham|Grindlay|Gum|Haffner|Harvard|HbDs|HCG|HDW|HFG|Hogg|HoCr|HtDe|HtTr|IsWe|JaSt|Jn|Jonckheere|'
+               r'Kemble|King|Latysev|LBN|LDN|Le ?Gentil|Liller|Lo|Loden|LoTr|Lynga|Markarian|Mayer|Mel|Melotte|Mrk|Mz|Na|'
+               r'Pal|Palomar|PB|Pismis|PuWe|RCW|Roslund|Ru|Ruprecht|Sn|Steph|Stock|Ter|Terzan|Tombaugh|Tr|Trumpler|UGCA|'
+               r'vdB-Ha|vdBH|vdB|VBRC|VIC|WeSb) ?\d{1,5}[a-z]?(?![\w-])'),
+    re.compile(r'(?<![\w-])B \d{1,3}(?![\w-]|[.,]\d)'),
+    # Names of quasars: 3C 273, HS 0624+6907, RXS J00066+4342, 4C 29.45
+    re.compile(r'(?<![\w-])(?:\d[A-Z]|[A-Z]{2,4}\d?|Mrk|Ton) [JB]?\d{2,}(?:[.+-]\d+)*(?![\w-])'),
+)
 
 _double_star_ids = None
 
@@ -127,9 +146,18 @@ def _find_supernovae(text):
             for name, designation in names.items() if designation in existing}
 
 
+def _find_dsos(text):
+    names = {m.group(0) for pattern in _DSO_PATTERNS for m in pattern.finditer(text)}
+    if not names:
+        return {}
+    return {name: url_for('main_deepskyobject.deepskyobject_seltab', dso_id=dso.name)
+            for name, dso in search_dsos(names).items() if dso}
+
+
 def find_object_links(text):
     """Names of existing objects in the text mapped to the URLs of their pages."""
     links = {}
-    for find in (_find_double_stars, _find_supernovae, _find_planets, _find_minor_planets, _find_comets, find_dso_links):
+    for find in (_find_double_stars, _find_supernovae, _find_planets, _find_minor_planets, _find_comets, _find_dsos,
+                 find_dso_links):
         links.update(find(text))
     return links
