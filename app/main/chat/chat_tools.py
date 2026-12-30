@@ -20,11 +20,11 @@ from app import db
 from app.compat.flask_rq import get_connection
 from app.mcp import app_context as mcp_app_context
 
-from . import chat_dso_search, chat_observations
+from . import chat_dso_search, chat_object_info, chat_observations
 from .chat_prompt import CONSTELLATION_NAMES, normalize_constellation
 
 READ_TOOLS = (
-    'resolve_sky_object',
+    'object.info',
     'dso.find',
     'double_star.find',
     'visibility.get',
@@ -68,6 +68,7 @@ MAX_PLAN_OBJECTS = 50
 
 # Tools with own parameters, simpler than those of the MCP server
 CUSTOM_DEFINITIONS = {
+    **chat_object_info.DEFINITIONS,
     **chat_dso_search.DEFINITIONS,
     **chat_observations.DEFINITIONS,
     'session_plan.create': {
@@ -235,6 +236,13 @@ def _dump_result(value):
     return text
 
 
+def _dump_object_info(data, texts):
+    """The texts are kept whole, they are what the user asks for."""
+    data = compact_result(data)
+    data['texts'] = texts or 'No texts about this object, its history and physics are not known here.'
+    return json.dumps(data, ensure_ascii=False, separators=(',', ':'), default=str)
+
+
 def run_tool(model_name, arguments, user_id):
     """Run a tool requested by the model.
 
@@ -256,15 +264,18 @@ def run_tool(model_name, arguments, user_id):
                         'Tell the user briefly to check and confirm it. Do not claim it is done.',
                 'notFound': proposal['not_found'],
             }, ensure_ascii=False), proposal
-        return _dump_result(_run_read_tool(name, arguments, user_id)), None
+        result = _run_read_tool(name, arguments, user_id)
+        return result if isinstance(result, str) else _dump_result(result), None
     except Exception as e:
         current_app.logger.warning('Chat tool %s failed: %s', name, e)
         return json.dumps({'error': str(e)[:500]}, ensure_ascii=False), None
 
 
 def _run_read_tool(name, arguments, user_id):
-    if name == 'resolve_sky_object':
+    if name == chat_object_info.OBJECT_INFO:
         arguments = {**arguments, 'query': normalize_constellation(arguments.get('query'))}
+        data, texts = chat_object_info.get_object_info(arguments)
+        return _dump_object_info(data, texts)
 
     if name in _MOVING_OBJECT_LISTS and not arguments.get('location'):
         # With a location they return the visibility, without it the model guesses it

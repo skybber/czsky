@@ -6,11 +6,27 @@ from unittest import mock
 import redis
 
 from app import create_app, db
-from app.main.chat import chat_dso_search, chat_links, chat_service, chat_tools
+from app.main.chat import chat_dso_search, chat_links, chat_object_info, chat_service, chat_tools
 from app.main.chat.chat_prompt import CONSTELLATIONS_CS, build_system_prompt, normalize_constellation
 from app.main.chat.ollama_client import OllamaError
 from app.main.chat.tool_call_text import parse_tool_calls
-from app.models import Comet, DeepskyObject, DoubleStar, Location, MinorPlanet, ObservingSession, Planet, Role, SessionPlan, Telescope, User
+from app.models import (
+    Comet,
+    Constellation,
+    DeepskyObject,
+    DoubleStar,
+    Location,
+    MinorPlanet,
+    ObservingSession,
+    Planet,
+    Role,
+    SessionPlan,
+    Star,
+    Telescope,
+    User,
+    UserDsoDescription,
+    UserStarDescription,
+)
 
 
 def _tool_call(name, **arguments):
@@ -440,6 +456,49 @@ class ChatTestCase(unittest.TestCase):
             result, _ = chat_tools.run_tool('night__info', {'date': '2026-12-29', 'location': 'Brno'}, self.admin_id)
         self.assertIn('darkWindow', result)
         self.assertIn('More locations match', result)
+
+    def test_object_info_has_whole_texts(self):
+        self.app.config.update(EDITOR_USER_NAME_CS='chat-admin', EDITOR_USER_NAME_EN='chat-user',
+                               EDITOR_USER_NAME_WIKIPEDIA='wiki')
+        with self.app.app_context():
+            stranger = self._add_user('stranger', Role.query.filter_by(default=True).first())
+            m31 = DeepskyObject.query.filter_by(name='M31').one()
+            m31.distance = 2500000.0
+            alias = DeepskyObject(name='NGC224', type='GX', ra=0.18, dec=0.72, mag=3.4, master_id=m31.id)
+            db.session.add(alias)
+            db.session.flush()
+            long_text = '![<]($IMG_DIR/dso/M031.jpg)\r\n[Velka](/x) galaxie. ' + 'slovo ' * 200 + 'KONEC'
+            for dso, user_id, lang, text in ((m31, self.admin_id, 'cs', long_text), (m31, self.admin_id, 'sk', 'slovensky'),
+                                             (alias, self.user_id, 'en', 'Discovered by Al-Sufi.'),
+                                             (m31, stranger.id, 'cs', 'cizi poznamka')):
+                db.session.add(UserDsoDescription(dso_id=dso.id, user_id=user_id, lang_code=lang, text=text))
+            db.session.commit()
+            result = json.loads(chat_tools.run_tool('object__info', {'query': 'M31'}, self.user_id)[0])
+            unknown = json.loads(chat_tools.run_tool('object__info', {'query': 'Nesmysl123'}, self.user_id)[0])
+        self.assertEqual(2, len(result['texts']))
+        self.assertTrue(result['texts'][0]['text'].startswith('Velka galaxie. slovo'))
+        self.assertTrue(result['texts'][0]['text'].endswith('KONEC'))
+        self.assertEqual('Discovered by Al-Sufi.', result['texts'][1]['text'])
+        self.assertEqual('2,5 milionu světelných let', result['details']['distance'])
+        self.assertFalse(unknown['found'])
+
+    def test_text_of_star_is_used_for_double_star(self):
+        self.app.config.update(EDITOR_USER_NAME_CS='chat-admin', EDITOR_USER_NAME_EN='', EDITOR_USER_NAME_WIKIPEDIA='')
+        with self.app.app_context():
+            constellation = Constellation(iau_code='Cyg', name='cygnus')
+            star = Star(ra=5.10820, dec=0.48800, mag=3.1)
+            other_component = Star(ra=5.10838, dec=0.48809, mag=5.1)
+            db.session.add_all([constellation, star, other_component])
+            db.session.flush()
+            db.session.add(DoubleStar(common_cat_id='STFA 43', ra_first=5.10821, dec_first=0.48801, mag_first=3.2,
+                                      star_id=other_component.id))
+            db.session.flush()
+            db.session.add(UserStarDescription(constellation_id=constellation.id, user_id=self.admin_id,
+                                               lang_code='cs', text='400ly', star_id=star.id))
+            db.session.commit()
+            with self.app.test_request_context('/'):
+                texts = chat_object_info._get_texts('double_star', DoubleStar.query.one())
+        self.assertEqual([{'source': 'popis CzSkY', 'text': '400ly'}], texts)
 
     def test_parse_tool_calls(self):
         self.assertEqual([{'function': {'name': 'a', 'arguments': {'b': 1}}}],

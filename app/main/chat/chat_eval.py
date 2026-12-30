@@ -17,7 +17,10 @@ def _get_cases():
     """(question, accepted tools, expected arguments of the first accepted tool); no tools = answer by text."""
     return [
         ('Kdy dnes v noci nejlépe uvidím M51?', ('visibility__get',), {'query': 'M51'}),
-        ('Jakou jasnost má NGC 891?', ('resolve_sky_object',), {}),
+        ('Jakou jasnost má NGC 891?', ('object__info',), {'query': 'NGC 891'}),
+        ('Kdo objevil NGC 7331?', ('object__info',), {'query': 'NGC 7331'}),
+        ('Jak daleko je M13?', ('object__info',), {'query': 'M13'}),
+        ('Jaká je historie souhvězdí Cefeus?', ('object__info',), {}),
         ('Bude v pátek rušit Měsíc?', ('night__info',), {'date': _next_weekday(4)}),
         ('Kdy je dnes astronomická noc?', ('night__info',), {}),
         ('Které komety do 10 mag jsou teď vidět?', ('comet__list_bright',), {'maglim': 10}),
