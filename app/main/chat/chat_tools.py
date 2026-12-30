@@ -64,7 +64,25 @@ ACTION_SALT = 'chat-action'
 MAX_LIST_ITEMS = 20
 MAX_TEXT_LENGTH = 400
 MAX_RESULT_LENGTH = 7000
-MAX_PLAN_OBJECTS = 50
+MAX_PLAN_OBJECTS = 100
+
+_SELECTION_DEFINITION = {
+    'type': 'object',
+    'description': 'Adds all objects matching the criteria, the application selects them. Always use it instead of '
+                   'listing the names when the user wants objects of a list, a catalogue or the wishlist, '
+                   'e.g. {"source": "Herschel400", "not_observed": true}.',
+    'properties': {
+        'source': {'type': 'string', 'description': 'WL, M, NGC... or a name of an observing list'},
+        'not_observed': {'type': 'boolean'},
+        'dso_type': {'type': 'string', 'enum': ['GX', 'GC', 'OC', 'BN', 'PN']},
+        'maglim': {'type': 'number'},
+        'constellation': {'type': 'string'},
+        'min_altitude': {'type': 'number'},
+        'max_results': {'type': 'integer', 'description': 'Only the brightest ones'},
+        'include_not_visible': {'type': 'boolean',
+                                'description': 'Also objects not visible that night, default false'},
+    },
+}
 
 # Tools with own parameters, simpler than those of the MCP server
 CUSTOM_DEFINITIONS = {
@@ -82,8 +100,21 @@ CUSTOM_DEFINITIONS = {
                 'title': {'type': 'string'},
                 'queries': {'type': 'array', 'items': {'type': 'string'},
                             'description': 'Names of objects to add to the new plan'},
+                'selection': _SELECTION_DEFINITION,
             },
             'required': ['date'],
+        },
+    },
+    'session_plan.add_items': {
+        'description': 'Add objects to an existing session plan, by names (queries) or by criteria (selection).',
+        'parameters': {
+            'type': 'object',
+            'properties': {
+                'session_plan_id': {'type': 'integer'},
+                'queries': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Names of objects'},
+                'selection': _SELECTION_DEFINITION,
+            },
+            'required': ['session_plan_id'],
         },
     },
 }
@@ -264,6 +295,8 @@ def run_tool(model_name, arguments, user_id):
                 'status': 'waiting_for_user_confirmation',
                 'note': 'Nothing has been written yet. The application shows the proposal with a confirm button. '
                         'Tell the user briefly to check and confirm it. Do not claim it is done.',
+                'objectCount': len(proposal['objects']),
+                'details': ', '.join(f'{row[0]}: {row[1]}' for row in proposal['rows']),
                 'notFound': proposal['not_found'],
             }, ensure_ascii=False), proposal
         result = _run_read_tool(name, arguments, user_id)
@@ -331,6 +364,32 @@ def _resolve_objects(queries, user_id):
     return found, labels, not_found
 
 
+def _select_objects(selection, evening, location, user_id):
+    """Names of the objects matching the criteria and a row describing the selection for the user."""
+    if not selection:
+        return [], []
+    if not isinstance(selection, dict):
+        raise ValueError('selection must be an object with criteria')
+    criteria = {key: value for key, value in selection.items() if key not in ('date', 'location')}
+    if 'constellation' in criteria:
+        criteria['constellation'] = normalize_constellation(criteria['constellation'])
+    if not any(criteria.get(key) for key in ('source', 'dso_type', 'constellation', 'maglim')):
+        raise ValueError('selection needs source, dso_type, constellation or maglim')
+    limit = max(1, min(int(criteria.pop('max_results', None) or MAX_PLAN_OBJECTS), MAX_PLAN_OBJECTS))
+
+    matching = chat_dso_search.find_dsos(criteria, user_id, limit)
+    found = matching
+    if not criteria.get('include_not_visible'):
+        found = chat_dso_search.find_dsos({**criteria, 'date': evening.isoformat(), 'location': location}, user_id, limit)
+    names = [item['name'] for item in found['results']]
+    if not names:
+        raise ValueError(f"No object to add: {matching['total']} objects match, {found['total']} of them are visible")
+    description = _('%(count)s of %(total)s matching objects', count=len(names), total=matching['total'])
+    if found is not matching:
+        description += ', ' + _('visible that night: %(count)s', count=found['total'])
+    return names, [[_('Selected'), description]]
+
+
 def _format_date(value):
     return f'{value.day}. {value.month}. {value.year}'
 
@@ -370,7 +429,9 @@ def _build_create_proposal(arguments, user_id):
         raise ValueError(f'date {for_date.date()} is in the past')
 
     location_id, position, location_label = resolve_location(arguments, user_id)
-    queries, labels, not_found = _resolve_objects(_parse_queries(arguments.get('queries'), False), user_id)
+    selected, selection_rows = _select_objects(arguments.get('selection'), for_date.date(), location_id or position, user_id)
+    queries, labels, not_found = _resolve_objects(
+        _parse_queries((arguments.get('queries') or []) + selected, False), user_id)
     title = str(arguments.get('title') or '').strip()[:128] or _('Observation') + ' ' + _format_date(for_date)
 
     return make_proposal(
@@ -384,7 +445,7 @@ def _build_create_proposal(arguments, user_id):
         },
         user_id=user_id,
         heading=_('Create session plan'),
-        rows=[[_('Title'), title], [_('Date'), _format_date(for_date)], [_('Location'), location_label]],
+        rows=[[_('Title'), title], [_('Date'), _format_date(for_date)], [_('Location'), location_label], *selection_rows],
         labels=labels,
         not_found=not_found,
     )
@@ -404,8 +465,13 @@ def _build_items_proposal(name, arguments, user_id):
         if plan is None:
             raise ValueError(f'Session plan {plan_id} not found, use session_plan__list to find it')
         plan_title, plan_date = plan.title, plan.for_date
+        plan_location = plan.location_id or plan.location_position
 
-    queries, labels, not_found = _resolve_objects(_parse_queries(arguments.get('queries'), True), user_id)
+    selected, selection_rows = [], []
+    if name == 'session_plan.add_items':
+        selected, selection_rows = _select_objects(arguments.get('selection'), plan_date.date(), plan_location, user_id)
+    queries, labels, not_found = _resolve_objects(
+        _parse_queries((arguments.get('queries') or []) + selected, True), user_id)
     if not queries:
         raise ValueError(f'No object was found: {", ".join(not_found)}')
 
@@ -415,7 +481,7 @@ def _build_items_proposal(name, arguments, user_id):
         arguments={'session_plan_id': plan_id, 'queries': queries},
         user_id=user_id,
         heading=_('Add to session plan') if is_adding else _('Remove from session plan'),
-        rows=[[_('Session plan'), plan_title], [_('Date'), _format_date(plan_date)]],
+        rows=[[_('Session plan'), plan_title], [_('Date'), _format_date(plan_date)], *selection_rows],
         labels=labels,
         not_found=not_found,
     )

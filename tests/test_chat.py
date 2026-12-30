@@ -459,6 +459,28 @@ class ChatTestCase(unittest.TestCase):
         self.assertIn('Herschel 400 list', description)
         self.assertNotIn('Secret', description)
 
+    def test_plan_from_selection(self):
+        with self.app.app_context():
+            southern = DeepskyObject(name='NGC104', type='GC', ra=0.105, dec=-1.258, mag=4.0)
+            caldwell = DsoList(name='Caldwell', long_name='Caldwell', hidden=False)
+            db.session.add_all([southern, caldwell])
+            db.session.flush()
+            for item_id, dso in enumerate((DeepskyObject.query.filter_by(name='M13').one(), southern)):
+                db.session.add(DsoListItem(dso_list_id=caldwell.id, dso_id=dso.id, item_id=item_id))
+            db.session.commit()
+        self._login()
+        proposal = self._propose_plan(selection={'source': 'Caldwell', 'min_altitude': 5})
+        self.assertEqual(1, len(proposal['objects']))
+        self.assertIn('1', proposal['rows'][-1][1])
+        self.assertEqual(2, len(self._propose_plan(selection={'source': 'Caldwell', 'include_not_visible': True})['objects']))
+        self.assertTrue(self._confirm(proposal['token'])['ok'])
+        plan_id = self._plans()[0].id
+        proposal = self._propose('session_plan__add_items', session_plan_id=plan_id,
+                                 selection={'source': 'Caldwell', 'include_not_visible': True}, queries=['M31'])
+        self.assertEqual(3, len(proposal['objects']))
+        self.assertIn('selection needs', self._propose('session_plan__add_items', session_plan_id=plan_id,
+                                                       selection={'not_observed': True}))
+
     def test_wrong_magnitudes_are_ignored(self):
         with self.app.app_context():
             db.session.add(DeepskyObject(name='PGC33611', type='GX', ra=0.18, dec=0.72, mag=1.3, major_axis=21))

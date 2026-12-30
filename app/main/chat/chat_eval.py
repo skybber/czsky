@@ -45,6 +45,8 @@ def _get_cases():
         ('V jakém pořadí mám pozorovat objekty z plánu 42?', ('session_plan__schedule',), {'session_plan_id': 42}),
         ('Založ plán na sobotu na lokalitě s id 7 a dej do něj M31 a M33.', ('session_plan__create',),
          {'date': _next_weekday(5), 'location_id': 7, 'queries': ['M31', 'M33']}),
+        ('Založ na sobotu na lokalitě s id 7 plán ze zbývajících objektů Herschel 400, které jsem ještě neviděl.',
+         ('session_plan__create',), {'date': _next_weekday(5), 'location_id': 7}),
         ('Přidej do plánu 42 objekt M81.', ('session_plan__add_items', 'session_plan__list', 'session_plan__schedule'),
          {'session_plan_id': 42, 'queries': ['M81']}),
         ('Založ pozorování na dnešek na lokalitě s id 7.', ('observing_session__create',), {'location_id': 7}),

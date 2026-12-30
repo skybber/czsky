@@ -257,13 +257,14 @@ def find_double_stars(arguments, user_id):
                      lambda item: (item.ra_first, item.dec_first))
 
 
-def find_dsos(arguments, user_id):
+def find_dsos(arguments, user_id, limit=None):
+    """limit replaces the maximum for the model, it is for the callers which do not pass the result to it."""
     with current_app.app_context():
         return _find(_build_dso_query(arguments, user_id), arguments, user_id, _serialize_dso,
-                     lambda item: (item.ra, item.dec))
+                     lambda item: (item.ra, item.dec), limit)
 
 
-def _find(query, arguments, user_id, serialize, get_position):
+def _find(query, arguments, user_id, serialize, get_position, limit=None):
     from app.mcp.astro_common import (
         McpLookupError,
         compute_moon,
@@ -273,7 +274,7 @@ def _find(query, arguments, user_id, serialize, get_position):
         resolve_user_location,
     )
 
-    count = max(1, min(int(arguments.get('max_results') or DEFAULT_RESULTS), MAX_RESULTS))
+    count = limit or max(1, min(int(arguments.get('max_results') or DEFAULT_RESULTS), MAX_RESULTS))
 
     if not arguments.get('date'):
         total = query.count()

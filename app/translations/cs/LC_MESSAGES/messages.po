@@ -4246,3 +4246,14 @@ msgstr "Položili jste příliš mnoho dotazů, zkuste to znovu za hodinu."
 
 msgid "You are logged out, log in again and reload the page."
 msgstr "Jste odhlášeni, přihlaste se znovu a obnovte stránku."
+
+#, python-format
+msgid "%(count)s of %(total)s matching objects"
+msgstr "%(count)s z %(total)s odpovídajících objektů"
+
+#, python-format
+msgid "visible that night: %(count)s"
+msgstr "tu noc viditelných: %(count)s"
+
+msgid "Selected"
+msgstr "Vybráno"
