@@ -3440,8 +3440,8 @@ msgid "Show planets"
 msgstr "Zobrazit planety"
 
 #: app/templates/main/solarsystem/solarsystem_menu.html:24
-msgid "Show planet moons"
-msgstr "Zobrazit měsíce planet"
+msgid "Orbits of moons, transits, shadows and eclipses"
+msgstr "Oběhy měsíců, přechody, stíny a zatmění"
 
 #: app/templates/main/solarsystem/solarsystem_menu.html:25
 msgid "Minor planets"
@@ -4257,3 +4257,84 @@ msgstr "tu noc viditelných: %(count)s"
 
 msgid "Selected"
 msgstr "Vybráno"
+
+msgid "Moon transit"
+msgstr "Přechod měsíce"
+
+msgid "Shadow transit"
+msgstr "Přechod stínu"
+
+msgid "Occultation"
+msgstr "Zákryt"
+
+msgid "Eclipse"
+msgstr "Zatmění"
+
+msgid "Not visible, the moon is hidden by the planet or its shadow"
+msgstr "Není vidět, měsíc je za planetou nebo v jejím stínu"
+
+msgid "Previous period"
+msgstr "Předchozí období"
+
+msgid "Next period"
+msgstr "Následující období"
+
+msgid "Shadow of a moon"
+msgstr "Stín měsíce"
+
+msgid "Planet observable"
+msgstr "Planeta pozorovatelná"
+
+msgid "The planet and its moons at the selected time"
+msgstr "Planeta a její měsíce ve zvoleném čase"
+
+msgid "Play"
+msgstr "Přehrát"
+
+#, python-format
+msgid "Only events observable from %(place)s"
+msgstr "Jen úkazy pozorovatelné z místa %(place)s"
+
+msgid "Event"
+msgstr "Úkaz"
+
+msgid "Beginning"
+msgstr "Začátek"
+
+msgid "End"
+msgstr "Konec"
+
+msgid "Show on the map"
+msgstr "Zobrazit na mapě"
+
+msgid "No events in the selected period."
+msgstr "Ve zvoleném období nejsou žádné úkazy."
+
+#, python-format
+msgid "Times are in the time zone of your device, for the centre of the moon or its shadow at the limb of the planet. Observable: planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times outside of these conditions are greyed."
+msgstr "Časy jsou v časovém pásmu vašeho zařízení a platí pro střed měsíce nebo jeho stínu na okraji planety. Pozorovatelné: planeta alespoň %(planet_alt)s° nad obzorem, Slunce níže než %(sun_alt)s°. Časy mimo tyto podmínky jsou zašedlé."
+
+msgid "Transits and eclipses of Saturn's moons occur mostly around the crossing of the ring plane and only those of Titan are within reach of amateur telescopes, so they are not listed."
+msgstr "Přechody a zatmění Saturnových měsíců nastávají hlavně kolem průchodu rovinou prstenců a v dosahu amatérských dalekohledů jsou jen ty u Titanu, proto zde nejsou vypsané."
+
+msgid "Positions of the moons in time"
+msgstr "Polohy měsíců v čase"
+
+msgid "Time runs downwards, east is on the left as in the sky, the north pole is up in the view of the planet. A line is interrupted while the moon is behind the planet or in its shadow. Click the graph to choose the time."
+msgstr "Čas běží dolů, východ je vlevo jako na obloze, v pohledu na planetu je nahoře její severní pól. Křivka je přerušená, když je měsíc za planetou nebo v jejím stínu. Čas zvolíte kliknutím do grafu."
+
+msgid "E"
+msgstr "V"
+
+msgid "W"
+msgstr "Z"
+
+#, python-format
+msgid "%(num)d day"
+msgid_plural "%(num)d days"
+msgstr[0] "%(num)d den"
+msgstr[1] "%(num)d dny"
+msgstr[2] "%(num)d dní"
+
+msgid "The moons of this planet are faint, a large telescope is needed to see them. Their transits and eclipses are out of reach of amateur telescopes, so they are not listed."
+msgstr "Měsíce této planety jsou slabé a k jejich spatření je potřeba velký dalekohled. Jejich přechody a zatmění jsou mimo dosah amatérských dalekohledů, proto zde nejsou vypsané."

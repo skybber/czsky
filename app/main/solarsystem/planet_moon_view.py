@@ -2,6 +2,7 @@ import math
 
 from datetime import date, datetime, timedelta
 import datetime as dt_module
+from urllib.parse import urlencode
 
 from flask import (
     abort,
@@ -29,6 +30,7 @@ from app.main.forms import ObservationLogForm
 from app.models import (
     Observation,
     ObservationTargetType,
+    Planet,
     PlanetMoon,
 )
 
@@ -36,9 +38,10 @@ from app.commons.chart_generator import (
     common_prepare_chart_data,
     common_chart_pdf_img,
     common_ra_dec_dt_fsz_from_request,
+    resolve_chart_city_lat_lon,
 )
 
-from app.commons.utils import to_float, is_splitview_supported, is_mobile
+from app.commons.utils import get_site_lang_code, to_float, is_splitview_supported, is_mobile
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
 from app.commons.chart_scene import (
@@ -48,11 +51,27 @@ from app.commons.chart_scene import (
 
 from ... import csrf
 from app.commons.coordinates import ra_to_str, dec_to_str
+from app.commons.planet_moon_events import (
+    MAX_SUN_ALT_DEG,
+    MIN_PLANET_ALT_DEG,
+    MOON_SYSTEMS,
+    compute_moon_events,
+    current_night,
+    event_datetime,
+    night_start,
+)
 from app.commons.solar_system_chart_utils import AU_TO_KM, create_planet_moon_obj
 
 utc = dt_module.timezone.utc
 
 main_planet_moon = Blueprint('main_planet_moon', __name__)
+
+MOON_EVENT_PERIODS = ('1', '3', '7', '14', '30')
+# Covered by all the ephemerides used
+MOON_EVENT_MIN_DATE = date(2015, 1, 1)
+MOON_EVENT_MAX_DATE = date(2050, 1, 1)
+# Field of the map in degrees, the disk of Jupiter is about 0.01 degree wide
+MOON_EVENT_MAP_FSZ = 0.1
 
 
 class PlanetMoonData:
@@ -73,10 +92,59 @@ class PlanetMoonData:
         return self.angular_diameter * 180.0 * 60 * 60 / math.pi
 
 
-@main_planet_moon.route('/planet-moons', methods=['GET', 'POST'])
+def _get_arg_in(name, allowed, default):
+    value = request.args.get(name)
+    return value if value in allowed else default
+
+
+def _planet_map_url(planet_name, dt, ra, dec):
+    """Address of the map home page with the planet at the time, it leaves the side panel (see panel_utils)."""
+    home_path = url_for('main.index', embed='').split('?')[0]
+    planet_path = url_for('main_planet.planet_catalogue_data', planet_iau_code=planet_name, embed='').split('?')[0]
+    return home_path + '?' + urlencode({
+        'panel': planet_path,
+        'ra': f'{ra:.6f}',
+        'dec': f'{dec:.6f}',
+        'fsz': MOON_EVENT_MAP_FSZ,
+        'dt': dt.isoformat(timespec='seconds'),
+    })
+
+
+@main_planet_moon.route('/planet-moons', methods=['GET'])
 def planet_moons():
-    pl_moons = PlanetMoon.get_all()
-    return render_template('main/solarsystem/planet_moons.html', planet_moons_enumerate=enumerate(pl_moons))
+    """View orbits of the bright moons of the giant planets and events of Jupiter's moons."""
+    planet_name = _get_arg_in('planet', MOON_SYSTEMS, 'jupiter')
+    days = int(_get_arg_in('days', MOON_EVENT_PERIODS, '7'))
+    city_name, lat, lon = resolve_chart_city_lat_lon()
+
+    now = datetime.now(utc)
+    today = current_night(now, lon)
+    try:
+        day = datetime.strptime(request.args.get('date', ''), '%Y-%m-%d').date()
+    except ValueError:
+        day = today
+    day = min(max(day, MOON_EVENT_MIN_DATE), MOON_EVENT_MAX_DATE)
+
+    data = compute_moon_events(planet_name, night_start(day, lon), days, lat, lon)
+    events = []
+    if MOON_SYSTEMS[planet_name].has_event_table:
+        for index, event in enumerate(data['events']):
+            events.append({
+                **event,
+                'index': index,
+                'moon_name': data['moons'][event['moon']]['name'],
+                'start_dt': None if event['start'] is None else event_datetime(data, event['start']),
+                'end_dt': None if event['end'] is None else event_datetime(data, event['end']),
+                'map_url': _planet_map_url(planet_name, event_datetime(data, event['view']), event['ra'], event['dec']),
+            })
+    return render_template('main/solarsystem/planet_moons.html', planet_name=planet_name,
+                           planets=[Planet.get_by_iau_code(name) for name in MOON_SYSTEMS],
+                           days=days, periods=[int(period) for period in MOON_EVENT_PERIODS],
+                           day=day, today=today, previous_day=day - timedelta(days=days), next_day=day + timedelta(days=days),
+                           min_day=MOON_EVENT_MIN_DATE, max_day=MOON_EVENT_MAX_DATE,
+                           city_name=city_name, lang_code=get_site_lang_code(), data=data, events=events,
+                           has_event_table=MOON_SYSTEMS[planet_name].has_event_table,
+                           min_planet_alt=int(MIN_PLANET_ALT_DEG), max_sun_alt=int(MAX_SUN_ALT_DEG))
 
 
 @main_planet_moon.route('/planet-moon/<string:planet_moon_name>/seltab')

@@ -1,9 +1,46 @@
 {% extends 'layouts/base.html' %}
-{% import 'macros/common_macros.html' as commons %}
+
+{% set event_names = {
+    'transit': _('Moon transit'),
+    'shadow': _('Shadow transit'),
+    'occultation': _('Occultation'),
+    'eclipse': _('Eclipse'),
+} %}
+
+{% macro event_time(dt, is_ok, is_hidden) %}
+    {% if dt is none %}
+        <span class="pm-muted">…</span>
+    {% else %}
+        <time class="pm-time{% if not is_ok %} pm-muted{% endif %}" datetime="{{ dt.isoformat() }}"
+              {% if is_hidden %}title="{{ _('Not visible, the moon is hidden by the planet or its shadow') }}"{% endif %}>
+            {{- dt.strftime('%Y-%m-%d %H:%M') -}}
+        </time>{% if is_hidden %} <i class="eye slash outline icon pm-muted"></i>{% endif %}
+    {% endif %}
+{% endmacro %}
 
 {% block content %}
+    <style>
+        .pm-layout { display: flex; flex-wrap: wrap; gap: 1.5em; align-items: flex-start; }
+        .pm-side, .pm-graph { flex: 1 1 340px; min-width: 0; }
+        .pm-graph { order: -1; }
+        @media (max-width: 900px) { .pm-graph { order: 0; } .pm-side, .pm-graph { flex-basis: 100%; } }
+        .pm-layout canvas { display: block; width: 100%; border-radius: 4px; }
+        #pm-graph { cursor: crosshair; }
+        .pm-view canvas + canvas { margin-top: 2px; }
+        .pm-controls { display: flex; align-items: center; gap: 0.5em; margin: 0.5em 0 1em; }
+        .pm-controls input { flex: 1; min-width: 0; }
+        .pm-now { font-weight: bold; margin-bottom: 0.4em; }
+        .pm-legend { display: flex; flex-wrap: wrap; gap: 0.3em 1.1em; margin-bottom: 0.6em; }
+        .pm-legend span.pm-key { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 0.3em; }
+        .pm-table { max-height: 60vh; overflow: auto; }
+        .pm-table tr[data-event] { cursor: pointer; }
+        .pm-table.pm-only-visible tr[data-visible="0"] { display: none; }
+        .pm-muted { opacity: 0.5; }
+        .pm-tip { position: fixed; z-index: 10; pointer-events: none; padding: 0.3em 0.6em; border-radius: 4px;
+                  background: rgba(0, 0, 0, 0.85); color: #ddd; font-size: 0.85em; white-space: nowrap; display: none; }
+    </style>
     <div class="ui stackable grid container">
-        <div class="fourteen wide tablet sixteen wide computer column">
+        <div class="sixteen wide column">
             <div class="page-header">
                 <div class="ui huge breadcrumb">
                     <a class="ui basic compact button" href="{{ url_for('main_solarsystem.solarsystem_menu') }}">
@@ -17,35 +54,113 @@
                 </div>
             </div>
 
-            {# Use overflow-x: scroll so that mobile views don't freak out
-             # when the table is too wide #}
-            <div style="overflow-x: scroll;width: 100%">
-                <table class="ui searchable sortable unstackable selectable celled table">
-                    <thead>
-                        <tr>
-                            <th class="collapsing"></th>
-                            <th>{{ _('Planet') }}</th>
-                            <th>{{ _('Moon Name') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    {% for index, planet_moon in planet_moons_enumerate %}
-                        <tr class="sw-onclick" onclick="window.location.href = '{{ url_for('main_planet_moon.planet_moon_seltab', planet_moon_name=planet_moon.name, back='planet_moons', back_id=planet_moon.name) }}';">
-                            <td>{{ index + 1 }}</td>
-                            <td>{{ planet_moon.planet.iau_code.capitalize() }}</td>
-                            <td>{{ planet_moon.name }}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
+            <form action="{{ url_for('main_planet_moon.planet_moons') }}" method="get" name="search">
+                <div class="ui menu" style="flex-wrap: wrap;">
+                    <div class="ui item">
+                        <select name="planet" class="ui compact tiny dropdown button" onchange="this.form.submit()" aria-label="{{ _('Planet') }}">
+                            {% for planet in planets if planet %}
+                                <option value="{{ planet.iau_code }}"{% if planet.iau_code == planet_name %} selected{% endif %}>{{ planet.get_localized_name() }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ui item">
+                        <select name="days" class="ui compact tiny dropdown button" onchange="this.form.submit()">
+                            {% for period in periods %}
+                                <option value="{{ period }}"{% if period == days %} selected{% endif %}>{{ ngettext('%(num)d day', '%(num)d days', period) }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="top right aligned floating ui tiny label">{{ _('Period') }}</div>
+                    </div>
+                    <div class="ui input item">
+                        <a class="ui basic icon compact button" title="{{ _('Previous period') }}"
+                           href="{{ url_for('main_planet_moon.planet_moons', planet=planet_name, days=days, date=previous_day.isoformat()) }}"><i class="chevron left icon"></i></a>
+                        <input type="date" name="date" value="{{ day.isoformat() }}" min="{{ min_day.isoformat() }}" max="{{ max_day.isoformat() }}"
+                               onchange="if (this.value) this.form.submit()" aria-label="{{ _('Date') }}">
+                        <a class="ui basic icon compact button" title="{{ _('Next period') }}" style="margin-left: 0.25em;"
+                           href="{{ url_for('main_planet_moon.planet_moons', planet=planet_name, days=days, date=next_day.isoformat()) }}"><i class="chevron right icon"></i></a>
+                    </div>
+                    {% if day != today %}
+                        <a class="ui item" href="{{ url_for('main_planet_moon.planet_moons', planet=planet_name, days=days) }}">{{ _('Now') }}</a>
+                    {% endif %}
+                </div>
+            </form>
+
+            <div class="pm-legend">
+                {% for moon in data.moons %}
+                    <a href="{{ url_for('main_planet_moon.planet_moon_seltab', planet_moon_name=moon.name, back='planet_moons', back_id=moon.name) }}"><span class="pm-key" data-moon="{{ loop.index0 }}"></span>{{ moon.name }}</a>
+                {% endfor %}
+                <span><span class="pm-key" data-key="shadow"></span>{{ _('Shadow of a moon') }}</span>
+                <span><span class="pm-key" data-key="night" style="border-top-width: 12px;"></span>{{ _('Planet observable') }} ({{ city_name }})</span>
             </div>
-      </div>
-  </div>
 
-<script type="text/javascript">
-    $(function(){
-        $('tr.sw-onclick').appendScreenWidth('onclick');
-    });
-</script>
+            <div class="pm-layout">
+                <div class="pm-side">
+                    <div class="pm-view">
+                        <div class="pm-now" id="pm-now"></div>
+                        <canvas id="pm-planet" height="230" role="img" aria-label="{{ _('The planet and its moons at the selected time') }}"></canvas>
+                        <canvas id="pm-system" height="70" role="img" aria-label="{{ _('The planet and its moons at the selected time') }}"></canvas>
+                        <div class="pm-controls">
+                            <button type="button" id="pm-play" class="ui basic icon compact button" title="{{ _('Play') }}"><i class="play icon"></i></button>
+                            <input type="range" id="pm-slider" min="0" max="{{ data.minutes }}" step="1" aria-label="{{ _('Time') }}">
+                        </div>
+                    </div>
 
+                    {% if has_event_table %}
+                        <div class="ui checkbox" style="margin-bottom: 0.7em;">
+                            <input type="checkbox" id="pm-only-visible" checked>
+                            <label for="pm-only-visible">{{ _('Only events observable from %(place)s', place=city_name) }}</label>
+                        </div>
+                        <div class="pm-table pm-only-visible" id="pm-table">
+                            <table class="ui unstackable selectable compact celled table">
+                                <thead>
+                                    <tr>
+                                        <th>{{ _('Moon') }}</th>
+                                        <th>{{ _('Event') }}</th>
+                                        <th>{{ _('Beginning') }}</th>
+                                        <th>{{ _('End') }}</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for event in events %}
+                                        <tr data-event="{{ event.index }}" data-visible="{{ 1 if event.visible else 0 }}" tabindex="0">
+                                            <td>{{ event.moon_name }}</td>
+                                            <td>{{ event_names[event.type] }}</td>
+                                            <td>{{ event_time(event.start_dt, event.startOk, event.startHidden) }}</td>
+                                            <td>{{ event_time(event.end_dt, event.endOk, event.endHidden) }}</td>
+                                            <td class="collapsing"><a href="{{ event.map_url }}" target="_top" title="{{ _('Show on the map') }}"><i class="map outline icon"></i></a></td>
+                                        </tr>
+                                    {% endfor %}
+                                    <tr id="pm-no-events" style="display: none;"><td colspan="5">{{ _('No events in the selected period.') }}</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="ui small grey text">
+                            {{ _('Times are in the time zone of your device, for the centre of the moon or its shadow at the limb of the planet. Observable: planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times outside of these conditions are greyed.', planet_alt=min_planet_alt, sun_alt=max_sun_alt) }}
+                        </p>
+                    {% elif planet_name != 'saturn' %}
+                        <p class="ui small grey text">
+                            {{ _('The moons of this planet are faint, a large telescope is needed to see them. Their transits and eclipses are out of reach of amateur telescopes, so they are not listed.') }}
+                        </p>
+                    {% else %}
+                        <p class="ui small grey text">
+                            {{ _("Transits and eclipses of Saturn's moons occur mostly around the crossing of the ring plane and only those of Titan are within reach of amateur telescopes, so they are not listed.") }}
+                        </p>
+                    {% endif %}
+                </div>
+                <div class="pm-graph">
+                    <canvas id="pm-graph" role="img" aria-label="{{ _('Positions of the moons in time') }}"></canvas>
+                    <p class="ui small grey text">
+                        {{ _('Time runs downwards, east is on the left as in the sky, the north pole is up in the view of the planet. A line is interrupted while the moon is behind the planet or in its shadow. Click the graph to choose the time.') }}
+                    </p>
+                </div>
+            </div>
+            <div class="pm-tip" id="pm-tip"></div>
+        </div>
+    </div>
+    <script type="application/json" id="pm-data">{{ data | tojson }}</script>
+    <script type="text/javascript" src="{{ url_for('static', filename='js/planet_moons.js') }}"
+            data-texture="{{ url_for('static', filename='images/planets/' ~ planet_name ~ '.jpg') }}"
+            data-theme="{{ session.get('theme', 'dark') }}" data-lang="{{ lang_code }}"
+            data-east="{{ _('E') }}" data-west="{{ _('W') }}" data-now="{{ _('Now') }}"></script>
 {% endblock %}
