@@ -1,9 +1,20 @@
 {% extends 'layouts/base.html' %}
-{% import 'macros/common_macros.html' as commons %}
+
+{% import 'macros/planet_macros.html' as planet_macros with context %}
 
 {% block content %}
+    {{ planet_macros.styles() }}
+    <style>
+        .po-list { border-top: 1px solid rgba(128, 128, 128, 0.3); }
+        .po-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1.4em; padding: 0.8em 0.5em; color: inherit;
+                  border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+        .po-row:hover, .po-row:focus-visible { color: inherit; background: rgba(128, 128, 128, 0.14); }
+        .po-facts { flex: 1 1 190px; min-width: 0; }
+        .po-name { font-size: 1.3em; font-weight: bold; margin-bottom: 0.2em; }
+        .po-night { flex: 2 1 290px; min-width: 0; }
+    </style>
     <div class="ui stackable grid container">
-        <div class="fourteen wide tablet sixteen wide computer column">
+        <div class="sixteen wide column">
             <div class="page-header">
                 <div class="ui huge breadcrumb">
                     <a class="ui basic compact button" href="{{ url_for('main_solarsystem.solarsystem_menu') }}">
@@ -17,32 +28,38 @@
                 </div>
             </div>
 
-            {# Use overflow-x: scroll so that mobile views don't freak out
-             # when the table is too wide #}
-            <div style="overflow-x: scroll;width: 100%">
-                <table class="ui searchable sortable unstackable selectable celled table">
-                    <thead>
-                        <tr>
-                            <th class="collapsing"></th>
-                            <th>{{ _('Name') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    {% for index, planet in planets_enumerate %}
-                        <tr class="sw-onclick" onclick="window.location.href = '{{ url_for('main_planet.planet_seltab', planet_iau_code=planet.iau_code, back='planets', back_id=planet.iau_code) }}';">
-                            <td>{{ index + 1 }}</td>
-                            <td>{{ planet.get_localized_name().capitalize() }}</td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
+            {{ planet_macros.sky_gradient(sky_stops) }}
+            <div class="po-list">
+                {% for item in items %}
+                    {% set look = item.look %}
+                    <a class="po-row" href="{{ url_for('main_planet.planet_seltab', planet_iau_code=item.planet.iau_code, back='planets', back_id=item.planet.iau_code) }}">
+                        {{ planet_macros.disk(item, disk_box) }}
+                        <div class="po-facts">
+                            <div class="po-name">{{ item.planet.get_localized_name() }}</div>
+                            <div>{{ '%.1f' | format(look.mag) }} mag
+                                {%- if item.constellation %} · {{ item.constellation.name | title }}{% endif %}</div>
+                            <div class="po-muted">
+                                {%- if look.mag <= 5 %}{{ _('Naked eye') }}{% elif look.mag <= 9 %}{{ _('Binoculars') }}{% else %}{{ _('Large telescope') }}{% endif %}
+                                · ⌀ {{ '%.1f' | format(look.diameter) }}″ · {{ _('illuminated %(percent)s %%', percent=(look.illuminated * 100) | round | int) }}</div>
+                            <div class="po-muted">{{ '%.2f' | format(item.distance_au) }} au · {{ _('%(angle)s° from the Sun', angle=look.elongation | round | int) }}</div>
+                        </div>
+                        <div class="po-night">
+                            {{ planet_macros.night_graph(item, night, now_offset) }}
+                            {{ planet_macros.window_text(item.window) }}
+                        </div>
+                    </a>
+                {% endfor %}
             </div>
-      </div>
-  </div>
-<script type="text/javascript">
-    $(function(){
-        $('tr.sw-onclick').appendScreenWidth('onclick');
-    });
-</script>
-
+            <p class="ui small grey text" style="margin-top: 1em;">
+                {{ _('Disks are at the same scale with their current phase, north is up and east on the left. Graphs show the altitude above the horizon this night (%(place)s), the vertical line is the current time. Observable: planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device.',
+                     place=city_name, planet_alt=min_alt | int, sun_alt=max_sun_alt | int) }}
+            </p>
+        </div>
+    </div>
+    <script type="text/javascript">
+        $(function () {
+            $('.po-row').appendScreenWidth('href');
+        });
+    </script>
+    <script type="text/javascript" src="{{ url_for('static', filename='js/planet_overview.js') }}" data-lang="{{ lang_code }}"></script>
 {% endblock %}

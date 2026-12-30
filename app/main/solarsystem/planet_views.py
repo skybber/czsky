@@ -1,5 +1,3 @@
-import math
-
 from datetime import date, datetime, timedelta
 import datetime as dt_module
 from types import SimpleNamespace
@@ -22,15 +20,16 @@ from flask_login import current_user
 from skyfield.api import load
 
 from app import db
-import fchart3
 
 from .planet_forms import (
     PlanetFindChartForm,
 )
+from .planet_moon_view import get_planet_map_url
 
 from app.main.forms import ObservationLogForm
 
 from app.models import (
+    Constellation,
     Observation,
     ObservationTargetType,
     Planet,
@@ -43,7 +42,7 @@ from app.commons.chart_generator import (
     decode_trajectory_b64,
 )
 
-from app.commons.utils import to_float, is_splitview_supported, is_mobile
+from app.commons.utils import get_site_lang_code, to_float, is_splitview_supported, is_mobile
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
 from app.commons.chart_generator import resolve_chart_city_lat_lon, get_chart_datetime
@@ -57,9 +56,11 @@ from app.commons.dso_utils import CHART_PLANET_PREFIX
 
 from ... import csrf
 from app.commons.coordinates import ra_to_str, dec_to_str
+from app.commons.planet_moon_events import MAX_SUN_ALT_DEG, MIN_PLANET_ALT_DEG, MOON_SYSTEMS, current_night, night_start
+from app.commons.planet_events import course_graph, planet_course
+from app.commons.planet_overview import DISK_BOX, altitude_path, describe_appearance, planet_nights, sky_stops
 from app.commons.solar_system_chart_utils import (
     AU_TO_KM,
-    create_solar_system_body_obj,
     get_solsys_bodies,
     get_planet_orbital_period,
     get_planet_synodic_period,
@@ -71,29 +72,11 @@ utc = dt_module.timezone.utc
 main_planet = Blueprint('main_planet', __name__)
 
 
-class PlanetData:
-    def __init__(self, orbit_period, ra, dec, mag, angular_diameter, phase, distance, orbital_period, synodic_period):
-        self.orbit_period = orbit_period
-        self.ra = ra
-        self.dec = dec
-        self.mag = mag
-        self.angular_diameter = angular_diameter
-        self.phase = phase
-        self.distance_au = distance / AU_TO_KM
-        self.distance = distance
-        self.orbital_period = orbital_period
-        self.orbital_period_year = orbital_period / YEAR_DAYS
-        self.synodic_period = synodic_period
-        self.synodic_period_year = synodic_period / YEAR_DAYS
-
-    def ra_str(self):
-        return ra_to_str(self.ra)
-
-    def dec_str(self):
-        return dec_to_str(self.dec)
-
-    def angular_diameter_seconds(self):
-        return self.angular_diameter * 180.0 * 60 * 60 / math.pi
+# Years covered by the ephemeris with a margin for the course of the next months
+EPHEMERIS_YEARS = (1901, 2047)
+MAX_PLANET_EVENTS = 10
+# Field of the map with an approach of two bodies in degrees
+APPROACH_MAP_FSZ = 15
 
 
 @main_planet.route('/moon')
@@ -246,10 +229,44 @@ def moon_chart_pdf():
     return send_file(img_bytes, mimetype='application/pdf')
 
 
+def _describe_planets(planets, dt):
+    """Appearance of the planets at the time with their visibility in the night, and the template values of the night."""
+    city_name, lat, lon = resolve_chart_city_lat_lon()
+    night = planet_nights(lat, lon, night_start(current_night(dt, lon), lon))
+
+    bodies = {body.solar_system_body.name.lower(): body for body in get_solsys_bodies(dt)}
+    items = []
+    for planet in planets:
+        name = planet.iau_code.lower()
+        body = bodies[name]
+        items.append({
+            **night['planets'][name],
+            'planet': planet,
+            'name': name,
+            'look': describe_appearance(body, bodies['sun']),
+            'ra': body.ra,
+            'dec': body.dec,
+            'distance_au': body.distance / AU_TO_KM,
+            'constellation': Constellation.get_constellation_by_position(body.ra, body.dec),
+            'altitude_path': altitude_path(night['planets'][name]['altitudes'], 300, 60),
+        })
+    return items, {
+        'night': night,
+        'sky_stops': sky_stops(night['sun_altitudes']),
+        'now_offset': (dt - night['from']) / (night['to'] - night['from']),
+        'city_name': city_name,
+        'min_alt': MIN_PLANET_ALT_DEG,
+        'max_sun_alt': MAX_SUN_ALT_DEG,
+        'lang_code': get_site_lang_code(),
+    }
+
+
 @main_planet.route('/planets', methods=['GET', 'POST'])
 def planets():
-    planets = Planet.get_all()
-    return render_template('main/solarsystem/planets.html', planets_enumerate=enumerate(planets))
+    """List of the planets with their current appearance and visibility in the night."""
+    all_planets = sorted(Planet.get_all(), key=lambda x: x.int_designation)
+    items, night_context = _describe_planets(all_planets, datetime.now(utc))
+    return render_template('main/solarsystem/planets.html', items=items, disk_box=DISK_BOX, **night_context)
 
 
 @main_planet.route('/planet/<string:planet_iau_code>/seltab')
@@ -264,11 +281,8 @@ def planet_seltab(planet_iau_code):
     if not seltab and request.args.get('embed'):
         seltab = session.get('planet_embed_seltab', None)
 
-    if seltab == 'catalogue_data':
+    if seltab in ('catalogue_data', 'visibility'):
         return _do_redirect('main_planet.planet_catalogue_data', planet)
-
-    if seltab == 'visibility':
-        return _do_redirect('main_planet.planet_visibility', planet)
 
     if show_observation_log():
         return _do_redirect('main_planet.planet_observation_log', planet)
@@ -402,7 +416,7 @@ def planet_chart_pdf(planet_iau_code):
 
 @main_planet.route('/planet/<string:planet_iau_code>/catalogue-data')
 def planet_catalogue_data(planet_iau_code):
-    """View a planet catalogue data."""
+    """View the overview of a planet: its appearance, visibility in the night, next events and course of the year."""
     planet = Planet.get_by_iau_code(planet_iau_code)
     if planet is None:
         abort(404)
@@ -411,61 +425,54 @@ def planet_catalogue_data(planet_iau_code):
     if embed:
         session['planet_embed_seltab'] = 'catalogue_data'
 
-    show_obs_log = show_observation_log()
+    dt = _get_request_datetime_utc(request.args.get('dt'))
+    if not EPHEMERIS_YEARS[0] <= dt.year <= EPHEMERIS_YEARS[1]:
+        dt = datetime.now(utc)
 
-    body_enum = fchart3.SolarSystemBody.get_by_name(planet.iau_code)
-    sb = create_solar_system_body_obj(load('de421.bsp'), body_enum, load.timescale(builtin=True).now())
+    (item,), night_context = _describe_planets([planet], dt)
+    name = item['name']
+    _, lat, lon = resolve_chart_city_lat_lon()
+    data = planet_course(name, dt.date(), lat, lon)
 
-    phase = (1 + math.cos(sb.phase)) / 2
+    events = [event for event in data['events'] if event['dt'].date() >= dt.date()][:MAX_PLANET_EVENTS]
+    for i, event in enumerate(events):
+        if event['type'] == 'approach':
+            map_url = get_planet_map_url(name, event['dt'], event['ra'], event['dec'], APPROACH_MAP_FSZ)
+            events[i] = {**event, 'map_url': map_url, 'other_planet': Planet.get_by_iau_code(event['other'])}
 
-    planet_data = PlanetData(1000, sb.ra, sb.dec, sb.mag, sb.angular_radius*2, phase,
-                             sb.distance, get_planet_orbital_period(planet_iau_code),
-                             get_planet_synodic_period(planet_iau_code))
+    orbital_period, synodic_period = get_planet_orbital_period(name), get_planet_synodic_period(name)
+    return render_template('main/solarsystem/planet_info.html', type='catalogue_data', planet=planet, item=item,
+                           events=events, graphs=_get_course_graphs(data), course=data['course'],
+                           ra_str=ra_to_str(item['ra']), dec_str=dec_to_str(item['dec']),
+                           orbital_period=orbital_period, orbital_period_year=orbital_period / YEAR_DAYS,
+                           synodic_period=synodic_period, synodic_period_year=synodic_period / YEAR_DAYS,
+                           has_moons=name in MOON_SYSTEMS, show_obs_log=show_observation_log(), embed=embed,
+                           **night_context)
 
-    return render_template('main/solarsystem/planet_info.html', type='catalogue_data', planet=planet,
-                           planet_data=planet_data, show_obs_log=show_obs_log, embed=embed)
+
+def _get_course_graphs(data):
+    """Graphs of the brightness and the angular diameter with the best times of the planet marked."""
+    course = data['course']
+    if course is None:
+        return None
+    graphs = {
+        'mag': course_graph(course['mag'], is_inverted=True, min_span=1.0),
+        'diameter': course_graph(course['diameter'], from_zero=True),
+    }
+    days = [round((event['dt'] - course['start']) / timedelta(days=1)) for event in data['events']
+            if event['type'] in ('opposition', 'evening_elongation', 'morning_elongation')]
+    for key, graph in graphs.items():
+        graph['marks'] = [(day / course['days'] * 100, graph['to_percent'](course[key][day])) for day in days]
+    return graphs
 
 
 @main_planet.route('/planet/<string:planet_iau_code>/visibility', methods=['GET', 'POST'])
 def planet_visibility(planet_iau_code):
-    """View visibility chart for a planet."""
+    """The visibility is a part of the overview now, the address is kept for old links."""
     planet = Planet.get_by_iau_code(planet_iau_code)
     if planet is None:
         abort(404)
-
-    embed = request.args.get('embed', None)
-    if embed:
-        session['planet_embed_seltab'] = 'visibility'
-
-    dt = _get_request_datetime_utc(request.args.get('dt'))
-    planet_ra, planet_dec = _resolve_planet_ra_dec(planet, dt)
-
-    # Resolve location and prepare visibility parameters
-    city_name, lat, lon = resolve_chart_city_lat_lon()
-    chart_theme = session.get('theme', 'dark')
-    chart_date = get_chart_datetime().strftime('%Y-%m-%d')
-
-    # Calculate rise/transit/set times
-    rise_transit_set = get_rise_transit_set_utc(
-        location_name=city_name,
-        latitude=lat,
-        longitude=lon,
-        elevation=0,
-        date_str=chart_date,
-        ra=planet_ra,
-        dec=planet_dec,
-        object_label=planet.get_localized_name()
-    )
-
-    show_obs_log = show_observation_log()
-
-    return render_template('main/solarsystem/planet_info.html', type='visibility', planet=planet,
-                           embed=embed, show_obs_log=show_obs_log,
-                           location_city_name=city_name, location_lat=lat, location_lon=lon,
-                           chart_theme=chart_theme, chart_date=chart_date,
-                           planet_ra=planet_ra, planet_dec=planet_dec,
-                           rise_transit_set=rise_transit_set,
-                           )
+    return _do_redirect('main_planet.planet_catalogue_data', planet)
 
 
 @main_planet.route('/planet/<string:planet_iau_code>/observation-log', methods=['GET', 'POST'])

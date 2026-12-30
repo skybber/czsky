@@ -4338,3 +4338,97 @@ msgstr[2] "%(num)d dní"
 
 msgid "The moons of this planet are faint, a large telescope is needed to see them. Their transits and eclipses are out of reach of amateur telescopes, so they are not listed."
 msgstr "Měsíce této planety jsou slabé a k jejich spatření je potřeba velký dalekohled. Jejich přechody a zatmění jsou mimo dosah amatérských dalekohledů, proto zde nejsou vypsané."
+
+msgid "N"
+msgstr "S"
+
+msgid "NE"
+msgstr "SV"
+
+msgid "SE"
+msgstr "JV"
+
+msgid "S"
+msgstr "J"
+
+msgid "SW"
+msgstr "JZ"
+
+msgid "NW"
+msgstr "SZ"
+
+msgid "Naked eye"
+msgstr "Pouhým okem"
+
+msgid "Binoculars"
+msgstr "Triedr"
+
+msgid "Large telescope"
+msgstr "Velký dalekohled"
+
+#, python-format
+msgid "illuminated %(percent)s %%"
+msgstr "osvětleno %(percent)s %%"
+
+#, python-format
+msgid "%(angle)s° from the Sun"
+msgstr "%(angle)s° od Slunce"
+
+msgid "highest at"
+msgstr "nejvýš v"
+
+msgid "Not observable this night"
+msgstr "Této noci nepozorovatelná"
+
+#, python-format
+msgid "Disks are at the same scale with their current phase, north is up and east on the left. Graphs show the altitude above the horizon this night (%(place)s), the vertical line is the current time. Observable: planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device."
+msgstr "Kotoučky jsou ve společném měřítku a s aktuální fází, sever je nahoře a východ vlevo. Grafy ukazují výšku nad obzorem během této noci (%(place)s), svislá čára je aktuální čas. Pozorovatelné: planeta alespoň %(planet_alt)s° nad obzorem, Slunce níže než %(sun_alt)s°. Časy jsou v časovém pásmu vašeho zařízení."
+
+msgid "Overview"
+msgstr "Přehled"
+
+msgid "Opposition"
+msgstr "Opozice"
+
+msgid "Conjunction with the Sun"
+msgstr "Konjunkce se Sluncem"
+
+msgid "Inferior conjunction with the Sun"
+msgstr "Dolní konjunkce se Sluncem"
+
+msgid "Superior conjunction with the Sun"
+msgstr "Horní konjunkce se Sluncem"
+
+msgid "Greatest elongation, evening sky"
+msgstr "Největší elongace, večerní obloha"
+
+msgid "Greatest elongation, morning sky"
+msgstr "Největší elongace, ranní obloha"
+
+msgid "Culmination"
+msgstr "Kulminace"
+
+msgid "Orbits and events of the moons"
+msgstr "Dráhy a úkazy měsíců"
+
+msgid "Next events"
+msgstr "Nejbližší úkazy"
+
+msgid "Close approach"
+msgstr "Přiblížení"
+
+msgid "Next months"
+msgstr "Příští měsíce"
+
+msgid "Show as a table"
+msgstr "Zobrazit jako tabulku"
+
+msgid "Coordinates and periods"
+msgstr "Souřadnice a oběžné doby"
+
+#, python-format
+msgid "Night, visibility and close approaches are for %(place)s: planet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device."
+msgstr "Noc, viditelnost a přiblížení platí pro místo %(place)s: planeta alespoň %(planet_alt)s° nad obzorem, Slunce níže než %(sun_alt)s°. Časy jsou v časovém pásmu vašeho zařízení."
+
+msgid "The highlighted parts of the graphs are the time when the planet is observable at night, dots are oppositions or greatest elongations."
+msgstr "Zvýrazněné části grafů jsou období, kdy je planeta v noci pozorovatelná, tečky jsou opozice nebo největší elongace."

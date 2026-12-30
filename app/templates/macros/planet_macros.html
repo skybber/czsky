@@ -1,0 +1,86 @@
+{# Drawings of the planets shared by their list and their detail, import with context #}
+{% set textures = {'venus': 'venus.jpg', 'mars': 'mars.png', 'jupiter': 'jupiter.jpg', 'saturn': 'saturn.jpg',
+                   'uranus': 'uranus.jpg', 'neptune': 'neptune.jpg'} %}
+{% set colors = {'mercury': '#a59c92', 'venus': '#e6d3a3', 'mars': '#c8693d', 'jupiter': '#cdb08c', 'saturn': '#d8c08c',
+                 'uranus': '#a5d5dc', 'neptune': '#6c8fe0', 'pluto': '#b8a48e'} %}
+{% set directions = {'N': _('N'), 'NE': _('NE'), 'E': _('E'), 'SE': _('SE'), 'S': _('S'), 'SW': _('SW'), 'W': _('W'), 'NW': _('NW')} %}
+{% set is_night_theme = session.get('theme', 'dark') == 'night' %}
+
+{# Half of the rings: the nearer one is drawn over the disk, the other one below it #}
+{% macro ring_half(ring, is_south) %}
+    <g transform="scale(1 {{ ring.flattening }})">
+        <path d="M{{ -ring.radius }} 0A{{ ring.radius }} {{ ring.radius }} 0 0 {{ 0 if is_south else 1 }} {{ ring.radius }} 0"
+              fill="none" stroke="{{ '#8a4040' if is_night_theme else '#b9a27a' }}" stroke-width="{{ ring.width }}"/>
+    </g>
+{% endmacro %}
+
+{# Planet as in a telescope, box is the width of the picture in arc seconds #}
+{% macro disk(item, box) %}
+    {% set half = box / 2 %}
+    {% set look = item.look %}
+    {% set r = look.radius %}
+    <svg class="po-disk" viewBox="{{ -half }} {{ -half }} {{ box }} {{ box }}" aria-hidden="true">
+        <g transform="rotate({{ look.pole_rotation }})">
+            {% if look.ring %}{{ ring_half(look.ring, not look.ring.south_in_front) }}{% endif %}
+            {% if is_night_theme %}
+                <circle r="{{ r }}" fill="#a04a4a"/>
+            {% else %}
+                <circle r="{{ r }}" fill="{{ colors[item.name] }}"/>
+                {% if item.name in textures %}
+                    <clipPath id="po-clip-{{ item.name }}"><circle r="{{ r }}"/></clipPath>
+                    <image href="{{ url_for('static', filename='images/planets/' ~ textures[item.name]) }}" x="{{ -2 * r }}" y="{{ -r }}"
+                           width="{{ 4 * r }}" height="{{ 2 * r }}" preserveAspectRatio="none" clip-path="url(#po-clip-{{ item.name }})"/>
+                {% endif %}
+            {% endif %}
+        </g>
+        <radialGradient id="po-limb-{{ item.name }}"><stop offset="55%" stop-opacity="0"/><stop offset="100%" stop-opacity="0.45"/></radialGradient>
+        <circle r="{{ r }}" fill="url(#po-limb-{{ item.name }})"/>
+        <path d="{{ look.shadow }}" transform="rotate({{ look.shadow_rotation }})" fill="#000" fill-opacity="0.85"/>
+        {% if look.ring %}<g transform="rotate({{ look.pole_rotation }})">{{ ring_half(look.ring, look.ring.south_in_front) }}</g>{% endif %}
+    </svg>
+{% endmacro %}
+
+{% macro local_time(dt) %}<time class="po-time" datetime="{{ dt.isoformat() }}">{{ dt.strftime('%H:%M') }} UTC</time>{% endmacro %}
+
+{% macro styles() %}
+    <style>
+        .po-disk { flex: none; width: 88px; height: 88px; border-radius: 6px; background: {{ '#0a0303' if is_night_theme else '#0b0d12' }}; }
+        .po-muted { opacity: 0.7; }
+        .po-graph { display: block; width: 100%; height: 60px; border-radius: 4px; }
+        .po-hours { position: relative; height: 1.4em; font-size: 0.8em; opacity: 0.7; overflow: hidden; }
+        .po-hours span { position: absolute; transform: translateX(-50%); }
+    </style>
+{% endmacro %}
+
+{% macro sky_gradient(sky_stops) %}
+    <svg width="0" height="0" style="position: absolute;" aria-hidden="true">
+        <linearGradient id="po-sky">
+            {% for offset, darkness in sky_stops %}
+                <stop offset="{{ offset }}%" stop-color="{{ '#2a0c0c' if is_night_theme else '#10141f' }}" stop-opacity="{{ darkness }}"/>
+            {% endfor %}
+        </linearGradient>
+    </svg>
+{% endmacro %}
+
+{% macro night_graph(item, night, now_offset) %}
+    <svg class="po-graph" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+        <rect width="300" height="60" fill="{{ '#6b3030' if is_night_theme else '#7fa6d6' }}"/>
+        <rect width="300" height="60" fill="url(#po-sky)"/>
+        <path d="{{ item.altitude_path }}" fill="{{ '#c04040' if is_night_theme else colors[item.name] }}" fill-opacity="{{ 0.75 if item.window else 0.3 }}"/>
+        {% if 0 <= now_offset <= 1 %}
+            <line x1="{{ now_offset * 300 }}" x2="{{ now_offset * 300 }}" y1="0" y2="60" stroke="{{ '#ff9a9a' if is_night_theme else '#fff' }}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        {% endif %}
+    </svg>
+    <div class="po-hours" data-from="{{ night.from.isoformat() }}" data-to="{{ night.to.isoformat() }}"></div>
+{% endmacro %}
+
+{% macro window_text(window) %}
+    <div>
+        {% if window %}
+            <b>{{ local_time(window.from) }}–{{ local_time(window.to) }}</b>
+            · {{ _('highest at') }} {{ local_time(window.best) }}, {{ window.best_alt | round | int }}° {{ directions[window.best_direction] }}
+        {% else %}
+            <span class="po-muted">{{ _('Not observable this night') }}</span>
+        {% endif %}
+    </div>
+{% endmacro %}

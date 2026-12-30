@@ -15,14 +15,12 @@
 
 {% if not embed %}
     {% set endpoints = [
+        ('main_planet.planet_catalogue_data', _('Overview'), 'table'),
         ('main_planet.planet_info', _('Map'), 'info'),
-        ('main_planet.planet_catalogue_data', _('Catalog'), 'table'),
-        ('main_planet.planet_visibility', _('Visibility'), 'eye'),
     ] %}
 {% else %}
     {% set endpoints = [
-        ('main_planet.planet_catalogue_data', _('Catalog'), 'table'),
-        ('main_planet.planet_visibility', _('Visibility'), 'eye'),
+        ('main_planet.planet_catalogue_data', _('Overview'), 'table'),
     ] %}
 {% endif %}
 
@@ -58,39 +56,6 @@
                                                             trajectory=trajectory)
                                    )
     }}
-{% endmacro %}
-
-{# --- Catalogue Data --- #}
-{% macro planet_catalogue_data(planet_data) %}
-    <table class="ui compact striped definition unstackable table">
-        <tr><td class="three wide">{{ _('Name') }}</td><td>{{ planet.get_localized_name().capitalize() }}</td></tr>
-        <tr><td class="three wide">{{ _('Distance') }}</td><td>{{ "%.3f" | format(planet_data.distance_au) }}au ({{ "%.2f" | format(planet_data.distance/1000000.0) }}M km) </td></tr>
-        <tr><td class="three wide">RA</td><td>{{ planet_data.ra_str() }}</td></tr>
-        <tr><td class="three wide">Dec</td><td>{{ planet_data.dec_str() }}</td></tr>
-        <tr><td class="three wide">{{ _('Brightness') }}</td><td>{{  "%.2f" | format(planet_data.mag) }}mag</td></tr>
-        <tr><td class="three wide">{{ _('Angular diameter') }}</td><td>{{ "%.2f" | format(planet_data.angular_diameter_seconds()) }}"</td></tr>
-        <tr><td class="three wide">{{ _('Phase') }}</td><td>{{ "%.2f" | format(planet_data.phase*100.0) }}%</td></tr>
-        <tr><td class="three wide">{{ _('Orbital Period') }}</td><td>{{ "%.2f" | format(planet_data.orbital_period) }} {{ _('days') }} ({{ "%.2f" | format(planet_data.orbital_period_year) }} a)</td></tr>
-        <tr><td class="three wide">{{ _('Synodic Period') }}</td><td>{{ "%.2f" | format(planet_data.synodic_period) }} {{ _('days') }} ({{ "%.2f" | format(planet_data.synodic_period_year) }} a)</td></tr>
-    </table>
-{% endmacro %}
-
-{# --- Visibility --- #}
-{% macro planet_visibility() %}
-    <div style="width:100%; text-align:center;">
-        <img src="{{ url_for('main.visibility', lat=location_lat, lon=location_lon, elev=0, date=chart_date, ra=planet_ra, dec=planet_dec, theme=chart_theme, label=planet.get_localized_name(), location_name=location_city_name) }}"
-             style="max-width:100%; height:auto;"
-             alt="{{ _('Visibility chart for') }} {{ planet.get_localized_name() }}"/>
-    </div>
-    {% if rise_transit_set %}
-    <div style="margin-top:20px;">
-        <table class="ui compact definition unstackable table">
-            <tr><td class="three wide">{{ _('Rise') }}</td><td>{{ rise_transit_set.rise_utc if rise_transit_set.rise_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Transit') }}</td><td>{{ rise_transit_set.transit_utc if rise_transit_set.transit_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Set') }}</td><td>{{ rise_transit_set.set_utc if rise_transit_set.set_utc else '-' }} UTC</td></tr>
-        </table>
-    </div>
-    {% endif %}
 {% endmacro %}
 
 {% macro planet_observation_log() %}
@@ -229,15 +194,13 @@
                 </div>
             </div>
 
-            {{ navigation(endpoints) }}
+            {% if endpoints | length > 1 %}{{ navigation(endpoints) }}{% endif %}
             {% if type == 'info' %}
                 {{ planet_info() }}
-            {% elif type == 'visibility' %}
-                {{ planet_visibility() }}
             {% elif type == 'observation_log' %}
                 {{ planet_observation_log() }}
             {% else %}
-                {{ planet_catalogue_data(planet_data) }}
+                {% include 'main/solarsystem/_planet_overview.html' %}
             {% endif %}
         </div>
     </div>

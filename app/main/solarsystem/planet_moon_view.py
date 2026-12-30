@@ -97,7 +97,7 @@ def _get_arg_in(name, allowed, default):
     return value if value in allowed else default
 
 
-def _planet_map_url(planet_name, dt, ra, dec):
+def get_planet_map_url(planet_name, dt, ra, dec, fsz=MOON_EVENT_MAP_FSZ):
     """Address of the map home page with the planet at the time, it leaves the side panel (see panel_utils)."""
     home_path = url_for('main.index', embed='').split('?')[0]
     planet_path = url_for('main_planet.planet_catalogue_data', planet_iau_code=planet_name, embed='').split('?')[0]
@@ -105,7 +105,7 @@ def _planet_map_url(planet_name, dt, ra, dec):
         'panel': planet_path,
         'ra': f'{ra:.6f}',
         'dec': f'{dec:.6f}',
-        'fsz': MOON_EVENT_MAP_FSZ,
+        'fsz': fsz,
         'dt': dt.isoformat(timespec='seconds'),
     })
 
@@ -135,7 +135,7 @@ def planet_moons():
                 'moon_name': data['moons'][event['moon']]['name'],
                 'start_dt': None if event['start'] is None else event_datetime(data, event['start']),
                 'end_dt': None if event['end'] is None else event_datetime(data, event['end']),
-                'map_url': _planet_map_url(planet_name, event_datetime(data, event['view']), event['ra'], event['dec']),
+                'map_url': get_planet_map_url(planet_name, event_datetime(data, event['view']), event['ra'], event['dec']),
             })
     return render_template('main/solarsystem/planet_moons.html', planet_name=planet_name,
                            planets=[Planet.get_by_iau_code(name) for name in MOON_SYSTEMS],
