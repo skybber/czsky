@@ -49,6 +49,20 @@ COMET_ORBIT_FIELDS = (
 )
 
 
+def load_comets_dataframe(content):
+    """
+    Parse comet elements in the MPC format, skipping records without a valid perihelion year.
+
+    A single malformed record (MPC has published one with '****' as the year) would otherwise turn
+    the whole year column into strings, which breaks the orbits of all comets.
+    """
+    lines = [line for line in content.splitlines(keepends=True) if line.strip()]
+    valid_lines = [line for line in lines if re.fullmatch(rb'\s*-?\d+', line[14:18])]
+    if len(valid_lines) < len(lines):
+        current_app.logger.warning('Skipped {} malformed comet records.'.format(len(lines) - len(valid_lines)))
+    return mpc.load_comets_dataframe_slow(BytesIO(b''.join(valid_lines)))
+
+
 def manual_comet_row(comet):
     """Use the same element interface as the Skyfield MPC loader."""
     return pd.Series({column.name: getattr(comet, column.name) for column in Comet.__table__.columns})
@@ -218,13 +232,7 @@ def get_all_comets(update_cobs_props=True, force_reload=False):
         all_comets_expiration = now + timedelta(days=1)
         with load.open('https://astro.vanbuitenen.nl/cometelements?format=mpc', reload=True) as f:
             # fix problem in coma in CometEls.txt
-            lines = f.readlines()
-            s = ''
-            for line in lines:
-                s += line.decode('ascii').replace(',', ' ')
-            sio = BytesIO(s.encode('ascii'))
-            # end of fix
-            all_comets = mpc.load_comets_dataframe_slow(sio)
+            all_comets = load_comets_dataframe(f.read().replace(b',', b' '))
             all_comets = (all_comets.sort_values('reference')
                           .groupby('designation', as_index=False).last()
                           .set_index('designation', drop=False))
@@ -289,7 +297,7 @@ def get_mpc_comet_position(mpc_comet, dt):
 
 def load_all_mpc_comets(reload_comets):
     with load.open(mpc.COMET_URL, reload=reload_comets) as f:
-        all_mpc_comets = mpc.load_comets_dataframe_slow(f)
+        all_mpc_comets = load_comets_dataframe(f.read())
         all_mpc_comets = (all_mpc_comets.sort_values('reference')
                           .groupby('designation', as_index=False).last()
                           .set_index('designation', drop=False))
@@ -538,8 +546,12 @@ def update_comets_positions(all_mpc_comets=None, show_progress=False, reload_com
         c = all_mpc_comets.loc[all_mpc_comets['comet_id'] == db_comet.comet_id]
         mpc_comet = c.iloc[0] if len(c) > 0 else None
         if mpc_comet is not None:
-            skf_comet = sun + mpc.comet_orbit(mpc_comet, ts, GM_SUN)
-            ra_ang, dec_ang, distance = earth.at(t).observe(skf_comet).radec()
+            try:
+                skf_comet = sun + mpc.comet_orbit(mpc_comet, ts, GM_SUN)
+                ra_ang, dec_ang, distance = earth.at(t).observe(skf_comet).radec()
+            except Exception:
+                current_app.logger.exception('Position of comet {} failed.'.format(db_comet.comet_id))
+                continue
             db_comet.cur_ra = ra_ang.radians
             db_comet.cur_dec = dec_ang.radians
             db_comet.cur_tail_pa = pos_angle(db_comet.cur_ra, db_comet.cur_dec, sun_ra, sun_dec)

@@ -1,10 +1,22 @@
 import unittest
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from app import create_app, db
-from app.commons.comet_utils import find_comet_by_cobs_name, update_comets_cobs_observations
+from app.commons.comet_utils import (
+    find_comet_by_cobs_name,
+    load_all_mpc_comets,
+    update_comets_cobs_observations,
+    update_comets_positions,
+)
 from app.models import Comet, CometObservation
+
+MPC_MALFORMED_RECORD = b'              **** 01  1       0.00      0.00        0         0         0                  9.0  4.0\n'
+MPC_COMET_RECORD = (
+    b'    CJ42E00A  2028 09 13.9899  1.277087  0.934833  335.5774  172.3196   37.8720  20261230  13.5  4.0'
+    b'  C/1942 EA (Vaisala)                                      MPEC 2026-K60\n'
+)
 
 
 class CometUtilsTestCase(unittest.TestCase):
@@ -93,6 +105,17 @@ class CometUtilsTestCase(unittest.TestCase):
         observations = CometObservation.query.filter_by(comet_id=comet.id).all()
         self.assertEqual(len(observations), 1)
         self.assertEqual(observations[0].mag, 10.1)
+
+    def test_malformed_mpc_record_does_not_break_positions(self):
+        comet = self._add_comet('C/1942 EA (Vaisala)', comet_id='J42E00A')
+
+        with patch('app.commons.comet_utils.load.open', return_value=BytesIO(MPC_MALFORMED_RECORD + MPC_COMET_RECORD)):
+            all_mpc_comets = load_all_mpc_comets(True)
+        update_comets_positions(all_mpc_comets)
+
+        self.assertEqual(list(all_mpc_comets['comet_id']), ['J42E00A'])
+        db.session.expire_all()
+        self.assertIsNotNone(db.session.get(Comet, comet.id).cur_ra)
 
 
 if __name__ == '__main__':
