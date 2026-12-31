@@ -1,0 +1,132 @@
+{% import 'macros/planet_macros.html' as planet_macros with context %}
+{% import 'macros/common_macros.html' as commons with context %}
+
+{% set event_names = {
+    'perihelion': _('Perihelion'),
+    'closest': _('Closest to the Earth'),
+    'brightest': _('Greatest brightness'),
+} %}
+
+{{ planet_macros.styles() }}
+{{ planet_macros.overview_styles() }}
+
+{% if item %}{{ planet_macros.sky_gradient(sky_stops) }}{% endif %}
+<div class="po-top">
+    <div>
+        {% if comet.real_mag is not none %}
+            <div class="po-lead" title="{{ _('Observed') }}, COBS">{{ '%.1f' | format(comet.real_mag) }} mag</div>
+        {% endif %}
+        {% if item and item.predicted_mag is not none %}
+            <div {% if comet.real_mag is none %}class="po-lead"{% endif %}>{{ _('prediction') }} {{ '%.1f' | format(item.predicted_mag) }} mag</div>
+        {% endif %}
+        {% if comet.real_coma_diameter is not none %}<div>{{ _('coma') }} {{ '%.1f' | format(comet.real_coma_diameter) }}′</div>{% endif %}
+        {% if item %}
+            {% if item.constellation %}<div>{{ item.constellation.name | title }}</div>{% endif %}
+            <div>{{ _('%(angle)s° from the Sun', angle=item.elongation | round | int) }}</div>
+        {% endif %}
+        {% if current_user.is_authenticated %}
+            <a id="switch_observed_comet" class="icon detail" href="#" data-tooltip="{{ _('Add to observed') }}" data-variation="mini" data-inverted="">
+                <i class="eye {{ '' if is_observed else 'slash outline black' }} icon"></i>
+            </a>
+        {% endif %}
+    </div>
+    {% if item %}{{ planet_macros.night_panel(item, night, now_offset) }}{% endif %}
+</div>
+{% if not item %}<p>{{ _('Orbital elements of the comet are not available.') }}</p>{% endif %}
+
+{% if events %}
+    <h3 class="ui header po-section">{{ _('Next events') }}</h3>
+    <table class="ui compact unstackable table po-events">
+        <tbody>
+            {% for event in events %}
+                <tr>
+                    <td class="collapsing"><time class="po-date" datetime="{{ event.dt.isoformat() }}">{{ event.dt.strftime('%Y-%m-%d') }}</time></td>
+                    <td>
+                        {{ event_names[event.type] }}
+                        {%- if event.type == 'perihelion' %}, {{ '%.2f' | format(item.perihelion_distance_au) }} au{% endif %}
+                        {%- if event.distance_au is defined %}, {{ '%.2f' | format(event.distance_au) }} au{% endif %}
+                        {%- if event.mag is not none %}, {{ '%.1f' | format(event.mag) }} mag{% endif %}
+                        {%- if event.constellation %}, {{ event.constellation.name | title }}{% endif %},
+                        {% if event.window %}{{ _('up to %(alt)s° high at night', alt=event.window.best_alt | round | int) }}{% else %}{{ _('not observable') }}{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% endif %}
+
+{% if graph %}
+    <h3 class="ui header po-section" id="light-curve">{{ _('Light curve') }}</h3>
+    {{ commons.light_curve_range_menu('main_comet.comet_cobs_observations', light_curve_ranges, light_curve_range,
+                                      comet_id=comet.comet_id, back=back, back_id=back_id, embed=embed, _anchor='light-curve') }}
+    <div id="po-course" class="po-chart-tall">
+        {{ planet_macros.comet_legend(graph) }}
+        {{ planet_macros.course_chart(course, graph, _('Brightness') ~ ' (mag)', 1, 'mag') }}
+        <div class="po-months"></div>
+        <div class="po-readout" aria-live="polite"></div>
+    </div>
+    {% if shift %}
+        <p>{{ _('The shift is %(mag)s mag, from %(observations)s observations of %(observers)s observers in the last %(days)s days. The shape of the curve is still the predicted one.',
+                mag='%+.1f' | format(shift.mag), observations=shift.observations, observers=shift.observers, days=30) }}</p>
+    {% elif graph.points_path %}
+        <p class="po-muted">{{ _('There are not enough recent observations to correct the prediction.') }}</p>
+    {% endif %}
+    <details>
+        <summary>{{ _('Show as a table') }}</summary>
+        <table class="ui compact unstackable table" id="po-course-table">
+            <thead><tr><th>{{ _('Date') }}</th><th>{{ _('Prediction') }} (mag)</th>{% if course.shifted %}<th>{{ _('Prediction shifted to observations') }} (mag)</th>{% endif %}</tr></thead>
+            <tbody></tbody>
+        </table>
+    </details>
+    <script type="application/json" id="po-course-data">{{ {'start': course.start.isoformat(), 'now': course.now, 'mag': course.mag, 'mag_label': _('prediction'),
+        'shifted': course.shifted, 'shifted_from': course.shifted_from, 'shifted_label': _('shifted')} | tojson }}</script>
+{% endif %}
+
+{% if item %}
+    <h3 class="ui header po-section">{{ _('Position and orbit') }}</h3>
+    <table class="ui compact definition unstackable table">
+        <tr><td class="three wide">RA</td><td>{{ ra_str }}</td></tr>
+        <tr><td class="three wide">Dec</td><td>{{ dec_str }}</td></tr>
+        <tr><td class="three wide">{{ _('Motion') }}</td><td>{{ '%.2f' | format(item.motion.arcmin_per_hour) }}′/h, PA {{ item.motion.position_angle | round | int }}°</td></tr>
+        <tr><td class="three wide">{{ _('Distance from the Earth') }}</td><td>{{ '%.3f' | format(item.distance_au) }} au</td></tr>
+        <tr><td class="three wide">{{ _('Distance from the Sun') }}</td><td>{{ '%.3f' | format(item.sun_distance_au) }} au</td></tr>
+        <tr><td class="three wide">{{ _('Perihelion') }}</td><td><time class="po-date" datetime="{{ item.perihelion.isoformat() }}">{{ item.perihelion.strftime('%Y-%m-%d') }}</time>, {{ '%.3f' | format(item.perihelion_distance_au) }} au</td></tr>
+    </table>
+    <p class="ui small grey text">
+        {{ _('Night and visibility are for %(place)s: comet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device.',
+             place=city_name, planet_alt=min_alt | int, sun_alt=max_sun_alt | int) }}
+        {% if graph %}{{ _('The highlighted parts of the light curve are the time when the comet is observable at night, the large dot is the perihelion, the dashed vertical line is the current date.') }}{% endif %}
+    </p>
+{% endif %}
+
+<h3 class="ui header po-section" id="cobs">{{ _('Observations') }} COBS</h3>
+<div style="margin: 0.75em 0;">
+    Credit: COBS Comet Observation Database – CC BY-NA-SA 4.0”
+</div>
+<div style="overflow-x: scroll;width: 100%">
+    <form action="{{ url_for('main_comet.comet_cobs_observations', comet_id=comet.comet_id, range=light_curve_range, back=back, back_id=back_id, embed=embed) }}" method="post" name="search">
+        <table class="ui searchable sortable unstackable selectable celled table">
+            <thead>
+                <tr>
+                    <th>{{ _('Date') }}</th>
+                    <th>{{ _('Brightness') }}</th>
+                    <th>{{ _('Size') }}</th>
+                    <th>{{ _('Notes') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for i, obs in cobs_observations %}
+                <tr>
+                    <td>{{ obs.date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ obs.mag if obs.mag is not none else '-' }}</td>
+                    <td>{{ obs.coma_diameter if obs.coma_diameter is not none else '-' }}</td>
+                    <td>{{ obs.notes }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {{ pagination.links }} {{ commons.items_per_page(search_form.items_per_page) }} {{ pagination.info }}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token()|safe }}">
+    </form>
+</div>
+<script type="text/javascript" src="{{ url_for('static', filename='js/planet_overview.js') }}" data-lang="{{ lang_code }}"></script>

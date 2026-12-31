@@ -94,19 +94,46 @@ class LightCurveViewsTestCase(unittest.TestCase):
         db.session.commit()
         return comet
 
-    def test_comet_light_curve_page_and_image(self):
-        comet = self._create_comet()
-        db.session.add(CometObservation(comet_id=comet.id, date=datetime(2026, 9, 1), mag=9.0))
+    def test_comet_overview(self):
+        comet = self._create_comet(real_mag=9.04, real_coma_diameter=3.21)
+        for day, observer in ((1, 'A. First'), (5, 'A. First'), (9, 'B. Second')):
+            db.session.add(CometObservation(comet_id=comet.id, date=datetime(2026, 9, day), mag=9.0, notes=observer + ', 0.2-m'))
         db.session.commit()
 
-        response = self.client.get('/comet/{}/light-curve?range=365'.format(comet.comet_id))
+        response = self.client.get('/comet/{}/cobs-observations?range=90&dt=2026-09-10T00:00:00Z'.format(comet.comet_id))
         self.assertEqual(200, response.status_code)
-        self.assertIn(b'light-curve-img', response.data)
+        html = response.get_data(as_text=True)
+        data = json.loads(re.search(r'id="po-course-data">(.*?)</script>', html, re.S).group(1))
+        self.assertEqual(181, len(data['mag']))
+        self.assertEqual(60, data['shifted_from'])
+        self.assertEqual(121, len(data['shifted']))
+        self.assertIn('Perihelion, 0.80 au', html)
+        self.assertIn('A. First', html)
+        self.assertIn('9.0 mag</div>', html)
+        self.assertIn('coma 3.2′', html)
 
+    def test_comet_overview_without_magnitudes_and_elements(self):
+        self._create_comet(comet_id='manual-no-mag', magnitude_g=None, magnitude_k=None)
+        self._create_comet(comet_id='manual-no-orbit', eccentricity=None)
+        for comet_id in ('manual-no-mag', 'manual-no-orbit'):
+            response = self.client.get('/comet/{}/cobs-observations'.format(comet_id))
+            self.assertEqual(200, response.status_code)
+            self.assertNotIn(b'po-course-data', response.data)
+
+    def test_old_comet_tabs_lead_to_overview(self):
+        comet = self._create_comet()
+        for url in ('light-curve?range=365', 'visibility?range=365'):
+            location = self.client.get('/comet/{}/{}'.format(comet.comet_id, url)).headers['Location']
+            self.assertIn('/cobs-observations?', location)
+            self.assertIn('range=365', location)
+        location = self.client.get('/comet/{}/seltab?seltab=visibility'.format(comet.comet_id)).headers['Location']
+        self.assertIn('/cobs-observations', location)
+
+    def test_comet_light_curve_image(self):
+        comet = self._create_comet()
         response = self.client.get('/comet/{}/light-curve-img?range=90&dt=2026-09-20T00:00:00'.format(comet.comet_id))
         self.assertEqual(200, response.status_code)
         self.assertEqual('image/svg+xml', response.mimetype)
-        self.assertIn(b'COBS', response.data)
 
     def test_comet_light_curve_image_without_magnitude_params(self):
         comet = self._create_comet(magnitude_g=None, magnitude_k=None)

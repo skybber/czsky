@@ -6,9 +6,8 @@ import numpy as np
 from app.commons.light_curve_utils import minor_planet_light_curve
 from app.commons.minor_planet_utils import get_minor_planet_body
 from app.commons.night_events import get_ephemeris, get_timescale
-from app.commons.planet_events import course_graph, local_extremes, separation_deg, visible_ranges, wrap_deg, zero_crossings
-from app.commons.planet_moon_events import current_night, night_start
-from app.commons.planet_overview import altitude_path, body_nights
+from app.commons.planet_events import course_graph, local_extremes, visible_ranges, wrap_deg, zero_crossings
+from app.commons.planet_overview import describe_body, observe_days
 
 # Main belt asteroids have an opposition at least every 19 months.
 EVENT_DAYS = 800
@@ -17,12 +16,6 @@ MAX_OPPOSITIONS = 2
 PEAK_WINDOW_DAYS = 60
 # A smaller shift from the opposition is not worth of mentioning.
 MIN_PEAK_SHIFT_DAYS = 4
-
-
-def _observe(body, start, days):
-    datetimes = [start + timedelta(days=i) for i in range(days + 1)]
-    earth = get_ephemeris()['earth'].at(get_timescale().from_datetimes(datetimes))
-    return earth.observe(body), earth.observe(get_ephemeris()['sun'])
 
 
 def _magnitudes(minor_planet, mpc_minor_planet, dates):
@@ -48,7 +41,7 @@ def _sky_state(minor_planet, mpc_minor_planet, body, dt, latitude):
 def _events(minor_planet, mpc_minor_planet, body, dt, latitude):
     start = dt - timedelta(days=PEAK_WINDOW_DAYS)
     days = EVENT_DAYS + PEAK_WINDOW_DAYS
-    position, sun = _observe(body, start, days)
+    position, sun = observe_days(body, start, days)
     from_sun = wrap_deg(position.ecliptic_latlon()[1].degrees - sun.ecliptic_latlon()[1].degrees)
     magnitudes = _magnitudes(minor_planet, mpc_minor_planet, [start + timedelta(days=i) for i in range(days + 1)])
 
@@ -89,7 +82,7 @@ def _light_curve(minor_planet, mpc_minor_planet, body, dt, half_range, latitude,
     if magnitudes is None or not np.isfinite(magnitudes).all():
         return None, None
     magnitudes = [round(float(x), 2) for x in magnitudes]
-    position, sun = _observe(body, start, days)
+    position, sun = observe_days(body, start, days)
     from_sun = wrap_deg(position.ecliptic_latlon()[1].degrees - sun.ecliptic_latlon()[1].degrees)
     course = {
         'start': start,
@@ -109,18 +102,9 @@ def describe_minor_planet(minor_planet, mpc_minor_planet, dt, half_range, latitu
     eph = get_ephemeris()
     body = get_minor_planet_body(minor_planet, get_timescale(), eph['sun'], eph['earth'], mpc_minor_planet)
 
-    t = get_timescale().from_datetime(dt)
-    position, sun = (eph['earth'].at(t).observe(target) for target in (body, eph['sun']))
-    night = body_nights({'body': body}, latitude, longitude, night_start(current_night(dt, longitude), longitude))
+    item, night = describe_body(body, dt, latitude, longitude)
+    item.update(_sky_state(minor_planet, mpc_minor_planet, body, dt, latitude))
     course, graph = _light_curve(minor_planet, mpc_minor_planet, body, dt, half_range, latitude, longitude)
-    item = {
-        **night['bodies']['body'],
-        **_sky_state(minor_planet, mpc_minor_planet, body, dt, latitude),
-        'altitude_path': altitude_path(night['bodies']['body']['altitudes'], 300, 60),
-        'distance_au': float(position.distance().au),
-        'sun_distance_au': float(np.linalg.norm(body.at(t).position.au - eph['sun'].at(t).position.au)),
-        'elongation': float(separation_deg(position, sun)),
-    }
     return {
         'item': item,
         'night': night,

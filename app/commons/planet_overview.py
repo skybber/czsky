@@ -6,7 +6,7 @@ from functools import lru_cache
 import numpy as np
 
 from app.commons.night_events import NIGHT_LENGTH, get_ephemeris, get_timescale, skyfield_observer
-from app.commons.planet_moon_events import MAX_SUN_ALT_DEG, MIN_PLANET_ALT_DEG
+from app.commons.planet_moon_events import MAX_SUN_ALT_DEG, MIN_PLANET_ALT_DEG, current_night, night_start
 from app.models import BODY_KEY_DICT
 
 # Years covered by the ephemeris with a margin for the events of the next months
@@ -168,6 +168,32 @@ def _planet_nights_cached(latitude, longitude, night_start):
 def planet_nights(latitude, longitude, night_start):
     """body_nights() of all the planets."""
     return _planet_nights_cached(round(latitude, 2), round(longitude, 2), night_start)
+
+
+def observe_days(body, start, days):
+    """Geocentric positions of the body and of the Sun once a day."""
+    eph = get_ephemeris()
+    earth = eph['earth'].at(get_timescale().from_datetimes([start + timedelta(days=i) for i in range(days + 1)]))
+    return earth.observe(body), earth.observe(eph['sun'])
+
+
+def describe_body(body, dt, latitude, longitude):
+    """Position of a Skyfield body at the time with its visibility in the night, and the night, see body_nights()."""
+    eph = get_ephemeris()
+    t = get_timescale().from_datetime(dt)
+    position, sun = (eph['earth'].at(t).observe(target) for target in (body, eph['sun']))
+    ra, dec, distance = position.radec()
+    night = body_nights({'body': body}, latitude, longitude, night_start(current_night(dt, longitude), longitude))
+    item = {
+        **night['bodies']['body'],
+        'ra': float(ra.radians),
+        'dec': float(dec.radians),
+        'altitude_path': altitude_path(night['bodies']['body']['altitudes'], 300, 60),
+        'distance_au': float(distance.au),
+        'sun_distance_au': float(np.linalg.norm(body.at(t).position.au - eph['sun'].at(t).position.au)),
+        'elongation': math.degrees(separation(ra.radians, dec.radians, *(x.radians for x in sun.radec()[:2]))),
+    }
+    return item, night
 
 
 def get_ephemeris_datetime(value):

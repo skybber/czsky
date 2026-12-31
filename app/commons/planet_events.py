@@ -189,9 +189,12 @@ def planet_course(name, day, latitude, longitude):
     return _planet_course_cached(name, day, round(latitude, 1), round(longitude, 1))
 
 
-def course_graph(values, is_inverted=False, min_span=0.0, from_zero=False):
-    """Line of the values in an SVG 100 units high with one unit per day; brighter magnitudes are higher when inverted."""
-    low, high = (0.0 if from_zero else min(values)), max(values)
+def course_graph(values, is_inverted=False, min_span=0.0, from_zero=False, others=()):
+    """Line of the values in an SVG 100 units high with one unit per day; brighter magnitudes are higher when inverted.
+
+    others are values of other lines and points, which have to fit in the graph as well.
+    """
+    low, high = (0.0 if from_zero else min([*values, *others])), max([*values, *others])
     if high - low < min_span:
         middle = (high + low) / 2
         low, high = middle - min_span / 2, middle + min_span / 2

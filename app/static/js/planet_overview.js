@@ -73,6 +73,10 @@
         if (data.diameter) {
             texts.push(data.diameter[day].toFixed(1));
         }
+        if (data.shifted && data.shifted.length) {
+            const shifted = data.shifted[day - data.shifted_from];
+            texts.push(shifted !== undefined ? shifted.toFixed(1) : '–');
+        }
         texts.forEach((text) => {
             row.insertCell().textContent = text;
         });
@@ -83,7 +87,10 @@
             cursor.style.display = 'block';
             cursor.style.left = (day / days * 100) + '%';
         });
-        readout.textContent = dateFormat.format(start + day * DAY) + ' · ' + data.mag[day].toFixed(1) + ' mag'
+        const shifted = data.shifted ? data.shifted[day - data.shifted_from] : undefined;
+        readout.textContent = dateFormat.format(start + day * DAY) + ' · '
+            + (data.mag_label ? data.mag_label + ' ' : '') + data.mag[day].toFixed(1) + ' mag'
+            + (shifted !== undefined ? ' · ' + data.shifted_label + ' ' + shifted.toFixed(1) + ' mag' : '')
             + (data.diameter ? ' · ⌀ ' + data.diameter[day].toFixed(1) + '″' : '');
     }
 

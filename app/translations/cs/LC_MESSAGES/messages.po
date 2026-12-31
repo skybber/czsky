@@ -4476,3 +4476,48 @@ msgstr "Noc a viditelnost platí pro místo %(place)s: planetka alespoň %(plane
 
 msgid "does not rise above the horizon"
 msgstr "nevyjde nad obzor"
+
+msgid "Perihelion"
+msgstr "Přísluní"
+
+msgid "Closest to the Earth"
+msgstr "Nejblíže k Zemi"
+
+msgid "prediction"
+msgstr "předpověď"
+
+msgid "shifted"
+msgstr "posunutá"
+
+msgid "coma"
+msgstr "koma"
+
+msgid "Motion"
+msgstr "Pohyb"
+
+msgid "not observable"
+msgstr "nepozorovatelná"
+
+msgid "Prediction shifted to observations"
+msgstr "Předpověď posunutá podle pozorování"
+
+msgid "Orbital elements of the comet are not available."
+msgstr "Dráhové elementy komety nejsou k dispozici."
+
+#, python-format
+msgid "up to %(alt)s° high at night"
+msgstr "v noci až %(alt)s° vysoko"
+
+msgid "There are not enough recent observations to correct the prediction."
+msgstr "Na opravu předpovědi není dost nedávných pozorování."
+
+#, python-format
+msgid "The shift is %(mag)s mag, from %(observations)s observations of %(observers)s observers in the last %(days)s days. The shape of the curve is still the predicted one."
+msgstr "Posun je %(mag)s mag, počet pozorování: %(observations)s, počet pozorovatelů: %(observers)s, za posledních %(days)s dní. Tvar křivky zůstává podle předpovědi."
+
+#, python-format
+msgid "Night and visibility are for %(place)s: comet at least %(planet_alt)s° above the horizon, Sun below %(sun_alt)s°. Times are in the time zone of your device."
+msgstr "Noc a viditelnost platí pro místo %(place)s: kometa alespoň %(planet_alt)s° nad obzorem, Slunce níže než %(sun_alt)s°. Časy jsou v časovém pásmu vašeho zařízení."
+
+msgid "The highlighted parts of the light curve are the time when the comet is observable at night, the large dot is the perihelion, the dashed vertical line is the current date."
+msgstr "Zvýrazněné části světelné křivky jsou období, kdy je kometa v noci pozorovatelná, velká tečka je přísluní, čárkovaná svislá čára je aktuální datum."

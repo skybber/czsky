@@ -55,7 +55,6 @@ from app.main.chart.chart_forms import ChartForm
 from app.commons.comet_utils import (
     get_all_comets,
     get_comet_radec,
-    get_mag_coma_from_observations,
     find_mpc_comet,
     get_mpc_comet_position,
     import_update_comets,
@@ -65,10 +64,11 @@ from app.commons.comet_utils import (
 )
 
 from app.commons.coordinates import dec_to_str_short, ra_to_str_short
-from app.commons.utils import to_float, is_splitview_supported, is_mobile
+from app.commons.utils import get_site_lang_code, to_float, is_splitview_supported, is_mobile
 from app.commons.observing_session_utils import find_observing_session, show_observation_log, combine_observing_session_date_time
 from app.commons.observation_form_utils import assign_equipment_choices
-from app.commons.visibility_utils import get_rise_transit_set_utc
+from app.commons.comet_overview import describe_comet, has_comet_orbit
+from app.commons.planet_overview import get_ephemeris_datetime, night_template_values
 from app.commons.light_curve_utils import (
     LIGHT_CURVE_RANGES,
     comet_light_curve as eval_comet_light_curve,
@@ -315,12 +315,8 @@ def comet_seltab(comet_id):
     if not seltab and embed:
         seltab = session.get('comet_embed_seltab', None)
 
-    if seltab == 'cobs' or not seltab and embed == 'comets':
+    if seltab in ('cobs', 'visibility', 'light_curve') or not seltab and embed == 'comets':
         return _do_redirect('main_comet.comet_cobs_observations', comet)
-    if seltab == 'visibility':
-        return _do_redirect('main_comet.comet_visibility', comet)
-    if seltab == 'light_curve':
-        return _do_redirect('main_comet.comet_light_curve', comet)
 
     kwargs = {}
     if is_splitview_supported():
@@ -435,7 +431,7 @@ def comet_switch_observed_list(comet_id):
 
 @main_comet.route('/comet/<string:comet_id>/cobs-observations', methods=['GET', 'POST'])
 def comet_cobs_observations(comet_id):
-    """View a comet observations from cobs."""
+    """View the overview of a comet: its visibility in the night, next events, light curve and COBS observations."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if comet is None:
         return _redirect_comet_out_of_db(comet_id)
@@ -447,7 +443,9 @@ def comet_cobs_observations(comet_id):
     ])
 
     if not ret:
-        return redirect(url_for('main_comet.comet_cobs_observations', comet_id=comet_id))
+        return redirect(url_for('main_comet.comet_cobs_observations', comet_id=comet_id, range=request.args.get('range'),
+                                back=request.args.get('back'), back_id=request.args.get('back_id'),
+                                embed=request.args.get('embed'), _anchor='cobs'))
 
     cobs_observations = CometObservation.query.filter_by(comet_id=comet.id) \
         .order_by(CometObservation.date.desc()).all()
@@ -462,21 +460,21 @@ def comet_cobs_observations(comet_id):
         page_items = []
 
     pagination = Pagination(page=page, per_page=per_page, total=len(cobs_observations), search=False, record_name='cobs_observs',
-                            css_framework='semantic', not_passed_args='back',)
+                            css_framework='semantic', anchor='cobs')
 
-    last_mag, last_coma_diameter = None, None
-    if len(cobs_observations) > 0:
-        last_mag, last_coma_diameter = get_mag_coma_from_observations(cobs_observations)
-
-    if last_mag is not None:
-        last_mag = '{:.2f}'.format(last_mag)
-    else:
-        last_mag = '-'
-
-    if last_coma_diameter is not None:
-        last_coma_diameter = '{:.2f}'.format(last_coma_diameter)
-    else:
-        last_coma_diameter = '-'
+    dt = get_ephemeris_datetime(request.args.get('dt'))
+    light_curve_range = parse_light_curve_range(request.args.get('range'))
+    overview = {}
+    mpc_comet = find_mpc_comet(comet_id)
+    if has_comet_orbit(mpc_comet):
+        city_name, lat, lon = resolve_chart_city_lat_lon()
+        observations = [(o.date.replace(tzinfo=utc), o.mag, o.notes) for o in cobs_observations if o.date is not None]
+        overview = describe_comet(mpc_comet, observations, dt, light_curve_range, lat, lon)
+        overview.update(night_template_values(overview['night'], dt, city_name))
+        for place in (overview['item'], *overview['events']):
+            place['constellation'] = Constellation.get_constellation_by_position(place['ra'], place['dec'])
+        overview['ra_str'] = ra_to_str_short(overview['item']['ra'])
+        overview['dec_str'] = dec_to_str_short(overview['item']['dec'])
 
     embed = request.args.get('embed')
     if embed:
@@ -495,75 +493,22 @@ def comet_cobs_observations(comet_id):
                 comet_id=comet.id,
             ).first() is not None
 
-    print(f'cur_wrap: {cur_wrap._sky_obj.designation}', flush=True)
-
-    return render_template('main/solarsystem/comet_info.html', type='cobs_observations', comet=comet, last_mag=last_mag,
-                           last_coma_diameter=last_coma_diameter, cobs_observations=enumerate(page_items),
+    return render_template('main/solarsystem/comet_info.html', type='cobs_observations', comet=comet,
+                           light_curve_range=light_curve_range, light_curve_ranges=LIGHT_CURVE_RANGES,
+                           lang_code=get_site_lang_code(), cobs_observations=enumerate(page_items),
                            page_offset=page_offset, pagination=pagination, search_form=search_form, embed=embed,
                            show_obs_log=show_obs_log, prev_wrap=prev_wrap, cur_wrap=cur_wrap, next_wrap=next_wrap,
-                           is_observed=is_observed)
+                           is_observed=is_observed, **overview)
 
 
 @main_comet.route('/comet/<string:comet_id>/visibility', methods=['GET', 'POST'])
-def comet_visibility(comet_id):
-    """View visibility chart for a comet."""
-    comet = Comet.query.filter_by(comet_id=comet_id).first()
-    if comet is None:
-        return _redirect_comet_out_of_db(comet_id)
-
-    embed = request.args.get('embed', None)
-    if embed:
-        session['comet_embed_seltab'] = 'visibility'
-
-    # Resolve location and prepare visibility parameters
-    city_name, lat, lon = resolve_chart_city_lat_lon()
-    chart_theme = session.get('theme', 'dark')
-    chart_date = get_chart_datetime().strftime('%Y-%m-%d')
-
-    # Calculate rise/transit/set times
-    rise_transit_set = get_rise_transit_set_utc(
-        location_name=city_name,
-        latitude=lat,
-        longitude=lon,
-        elevation=0,
-        date_str=chart_date,
-        ra=comet.cur_ra,
-        dec=comet.cur_dec,
-        object_label=comet.designation
-    )
-
-    show_obs_log = show_observation_log()
-
-    prev_wrap, cur_wrap, next_wrap = create_navigation_wrappers(comet)
-
-    return render_template('main/solarsystem/comet_info.html', type='visibility', comet=comet,
-                           embed=embed, show_obs_log=show_obs_log, prev_wrap=prev_wrap, cur_wrap=cur_wrap, next_wrap=next_wrap,
-                           location_city_name=city_name, location_lat=lat, location_lon=lon,
-                           chart_theme=chart_theme, chart_date=chart_date,
-                           rise_transit_set=rise_transit_set,
-                           )
-
-
 @main_comet.route('/comet/<string:comet_id>/light-curve', methods=['GET'])
-def comet_light_curve(comet_id):
-    """View predicted light curve of a comet together with COBS observations."""
+def comet_old_tabs(comet_id):
+    """The visibility and the light curve are parts of the overview now, the addresses are kept for old links."""
     comet = Comet.query.filter_by(comet_id=comet_id).first()
     if comet is None:
         return _redirect_comet_out_of_db(comet_id)
-
-    embed = request.args.get('embed', None)
-    if embed:
-        session['comet_embed_seltab'] = 'light_curve'
-
-    show_obs_log = show_observation_log()
-
-    prev_wrap, cur_wrap, next_wrap = create_navigation_wrappers(comet)
-
-    return render_template('main/solarsystem/comet_info.html', type='light_curve', comet=comet,
-                           embed=embed, show_obs_log=show_obs_log, prev_wrap=prev_wrap, cur_wrap=cur_wrap, next_wrap=next_wrap,
-                           chart_theme=session.get('theme', 'dark'),
-                           light_curve_range=parse_light_curve_range(request.args.get('range')),
-                           light_curve_ranges=LIGHT_CURVE_RANGES)
+    return _do_redirect('main_comet.comet_cobs_observations', comet, range=request.args.get('range'))
 
 
 @main_comet.route('/comet/<string:comet_id>/light-curve-img', methods=['GET'])
@@ -818,7 +763,7 @@ def _check_in_mag_interval(mag, mag_interval):
     return mag
 
 
-def _do_redirect(url, comet, splitview=False, fullscreen=False):
+def _do_redirect(url, comet, splitview=False, fullscreen=False, **kwargs):
     back = request.args.get('back')
     back_id = request.args.get('back_id')
     embed = request.args.get('embed', None)
@@ -826,4 +771,5 @@ def _do_redirect(url, comet, splitview=False, fullscreen=False):
     splitview = 'true' if splitview else request.args.get('splitview')
     season = request.args.get('season')
     dt = request.args.get('dt')
-    return redirect(url_for(url, comet_id=comet.comet_id, back=back, back_id=back_id, fullscreen=fullscreen, splitview=splitview, embed=embed, season=season, dt=dt))
+    return redirect(url_for(url, comet_id=comet.comet_id, back=back, back_id=back_id, fullscreen=fullscreen, splitview=splitview, embed=embed, season=season, dt=dt,
+                            **kwargs))

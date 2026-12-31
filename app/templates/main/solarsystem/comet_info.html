@@ -6,7 +6,6 @@
 
 {% import 'macros/form_macros.html' as f %}
 {% import 'macros/sky_chart_macros.html' as sky_chart with context %}
-{% import 'macros/common_macros.html' as commons %}
 {% import 'macros/back_navig_macros.html' as back_navig %}
 
 {% set back = request.args.get('back') %}
@@ -16,16 +15,12 @@
 
 {% if not embed %}
     {% set endpoints = [
+        ('main_comet.comet_cobs_observations', _('Overview'), 'table'),
         ('main_comet.comet_info', _('Map'), 'info'),
-        ('main_comet.comet_cobs_observations', 'COBS', 'cobs'),
-        ('main_comet.comet_light_curve', _('Light curve'), 'chart line'),
-        ('main_comet.comet_visibility', _('Visibility'), 'eye'),
     ] %}
 {% else %}
     {% set endpoints = [
-        ('main_comet.comet_cobs_observations', 'COBS', 'cobs'),
-        ('main_comet.comet_light_curve', _('Light curve'), 'chart line'),
-        ('main_comet.comet_visibility', _('Visibility'), 'eye'),
+        ('main_comet.comet_cobs_observations', _('Overview'), 'table'),
     ] %}
 {% endif %}
 
@@ -62,57 +57,6 @@
     }}
 {% endmacro %}
 
-{# --- COBS observations --- #}
-{% macro comet_cobs_observations() %}
-    <div style="display:flow-root;">
-        <div class="ui label" style="float:left;">
-            {{ comet.cur_constellation_iau_code() or '-' }}
-        </div>
-        <div class="ui label" style="float:left;">
-            &#9728;{{ comet.displayed_mag() or '-' }}mag
-        </div>
-        <div class="ui label" style="float:left;">
-            Ø {{ ("%.2f'" | format(comet.real_coma_diameter)) if comet.real_coma_diameter is not none else '-' }}
-        </div>
-        {% if current_user.is_authenticated %}
-        <div class="ui icon label" style="float:left;">
-            <a id="switch_observed_comet" class="icon detail" data-tooltip="{{ _('Add to observed') }}" data-variation="mini" data-inverted="">
-                <i class="eye {{ '' if is_observed else 'slash outline black' }} icon"></i>
-            </a>
-        </div>
-        {% endif %}
-    </div>
-    <div style="margin: 0.75em 0;">
-        Credit: COBS Comet Observation Database – CC BY-NA-SA 4.0”
-    </div>
-    <div style="overflow-x: scroll;width: 100%">
-        <form action="{{ url_for('main_comet.comet_cobs_observations', comet_id=comet.comet_id) }}" method="post" name="search">
-            <table class="ui searchable sortable unstackable selectable celled table">
-                <thead>
-                    <tr>
-                        <th>{{ _('Date') }}</th>
-                        <th>{{ _('Brightness') }}</th>
-                        <th>{{ _('Size') }}</th>
-                        <th>{{ _('Notes') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                {% for i, obs in cobs_observations %}
-                    <tr>
-                        <td>{{ obs.date.strftime('%Y-%m-%d %H:%M') }}</td>
-                        <td>{{ obs.mag }}</td>
-                        <td>{{ obs.coma_diameter }}</td>
-                        <td>{{ obs.notes }}</td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-            {{ pagination.links }} {{ commons.items_per_page(search_form.items_per_page) }} {{ pagination.info }}
-            <input type="hidden" name="csrf_token" value="{{ csrf_token()|safe }}">
-        </form>
-    </div>
-{% endmacro %}
-
 {# --- Comet known only to MPC --- #}
 {% macro comet_out_of_db() %}
     <table class="ui compact definition unstackable table">
@@ -123,35 +67,6 @@
     {% if has_light_curve %}
         <img src="{{ url_for('main_comet.comet_light_curve_img', comet_id=comet.comet_id, theme=chart_theme) }}"
              style="max-width:100%; height:auto;" alt="{{ _('Light curve') }} {{ comet.designation }}"/>
-    {% endif %}
-{% endmacro %}
-
-{# --- Light curve --- #}
-{% macro comet_light_curve() %}
-    {{ commons.light_curve_range_menu('main_comet.comet_light_curve', light_curve_ranges, light_curve_range,
-                                      comet_id=comet.comet_id, back=back, back_id=back_id, embed=embed) }}
-    <div style="width:100%; text-align:center;">
-        <img src="{{ url_for('main_comet.comet_light_curve_img', comet_id=comet.comet_id, range=light_curve_range, theme=chart_theme, dt=request.args.get('dt')) }}"
-             style="max-width:100%; height:auto;"
-             alt="{{ _('Light curve') }} {{ comet.designation }}"/>
-    </div>
-{% endmacro %}
-
-{# --- Visibility --- #}
-{% macro comet_visibility() %}
-    <div style="width:100%; text-align:center;">
-        <img src="{{ url_for('main.visibility', lat=location_lat, lon=location_lon, elev=0, date=chart_date, ra=comet.cur_ra, dec=comet.cur_dec, theme=chart_theme, label=comet.designation, location_name=location_city_name) }}"
-             style="max-width:100%; height:auto;"
-             alt="{{ _('Visibility chart for') }} {{ comet.designation }}"/>
-    </div>
-    {% if rise_transit_set %}
-    <div style="margin-top:20px;">
-        <table class="ui compact definition unstackable table">
-            <tr><td class="three wide">{{ _('Rise') }}</td><td>{{ rise_transit_set.rise_utc if rise_transit_set.rise_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Transit') }}</td><td>{{ rise_transit_set.transit_utc if rise_transit_set.transit_utc else '-' }} UTC</td></tr>
-            <tr><td class="three wide">{{ _('Set') }}</td><td>{{ rise_transit_set.set_utc if rise_transit_set.set_utc else '-' }} UTC</td></tr>
-        </table>
-    </div>
     {% endif %}
 {% endmacro %}
 
@@ -290,17 +205,13 @@
                 </div>
             </div>
 
-            {% if type != 'out_of_db' %}
+            {% if type != 'out_of_db' and endpoints | length > 1 %}
                 {{ navigation(endpoints) }}
             {% endif %}
             {% if type == 'info' %}
                 {{ comet_info() }}
             {% elif type == 'cobs_observations' %}
-                {{ comet_cobs_observations() }}
-            {% elif type == 'visibility' %}
-                {{ comet_visibility() }}
-            {% elif type == 'light_curve' %}
-                {{ comet_light_curve() }}
+                {% include 'main/solarsystem/_comet_overview.html' %}
             {% elif type == 'observation_log' %}
                 {{ comet_observation_log() }}
             {% elif type == 'out_of_db' %}

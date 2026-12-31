@@ -107,7 +107,14 @@
             {% for first, last in course.visible %}
                 <rect x="{{ first }}" width="{{ last - first }}" height="100" fill="currentColor" fill-opacity="0.09"/>
             {% endfor %}
-            <path d="{{ graph.path }}" fill="none" stroke="{{ line_color }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            {% if graph.points_path is defined %}
+                {# A comet: its observations, the prediction and the prediction shifted to the observations #}
+                <path d="{{ graph.points_path }}" stroke="currentColor" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+                <path d="{{ graph.path }}" fill="none" stroke="{{ line_color }}" stroke-opacity="{{ 0.6 if graph.shifted_path else 1 }}" stroke-width="{{ 1.5 if graph.shifted_path else 2 }}" {% if graph.shifted_path %}stroke-dasharray="5 4"{% endif %} vector-effect="non-scaling-stroke"/>
+                {% if graph.shifted_path %}<path d="{{ graph.shifted_path }}" fill="none" stroke="{{ line_color }}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>{% endif %}
+            {% else %}
+                <path d="{{ graph.path }}" fill="none" stroke="{{ line_color }}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+            {% endif %}
         </svg>
         {% for x, y in graph.marks %}<span class="po-mark" style="left: {{ x | round(2) }}%; top: {{ y | round(2) }}%;"></span>{% endfor %}
         {# The brightest magnitude is at the top #}
@@ -115,6 +122,14 @@
         <span class="po-limit" style="bottom: 0;">{{ ('%.' ~ digits ~ 'f') | format(graph.high if key == 'mag' else graph.low) }}</span>
         {% if course.now is defined %}<span class="po-now" style="left: {{ course.now / course.days * 100 }}%;"></span>{% endif %}
         <span class="po-cursor"></span>
+    </div>
+{% endmacro %}
+
+{% macro comet_legend(graph) %}
+    <div class="po-legend">
+        <span><svg width="22" height="8"><path d="M0 4H22" stroke="{{ line_color }}" {% if graph.shifted_path %}stroke-width="1.5" stroke-opacity="0.6" stroke-dasharray="5 4"{% else %}stroke-width="2"{% endif %}/></svg> {{ _('Prediction') }}</span>
+        {% if graph.shifted_path %}<span><svg width="22" height="8"><path d="M0 4H22" stroke="{{ line_color }}" stroke-width="3"/></svg> {{ _('Prediction shifted to observations') }}</span>{% endif %}
+        {% if graph.points_path %}<span><svg width="8" height="8"><circle cx="4" cy="4" r="2" fill="currentColor" fill-opacity="0.55"/></svg> COBS</span>{% endif %}
     </div>
 {% endmacro %}
 
@@ -138,6 +153,8 @@
         .po-cursor { position: absolute; top: 0; bottom: 0; border-left: 1px solid currentColor; opacity: 0.6; display: none; pointer-events: none; }
         .po-months { position: relative; height: 1.4em; font-size: 0.8em; opacity: 0.7; overflow: hidden; }
         .po-months span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+        .po-legend { display: flex; flex-wrap: wrap; gap: 0.2em 1.2em; margin: 0.6em 0; }
+        .po-chart-tall .po-chart { height: 200px; }
         .po-readout { min-height: 1.5em; margin-top: 0.3em; }
     </style>
 {% endmacro %}
