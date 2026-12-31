@@ -17,7 +17,8 @@
             <div class="po-lead" title="{{ _('Observed') }}, COBS">{{ '%.1f' | format(comet.real_mag) }} mag</div>
         {% endif %}
         {% if item and item.predicted_mag is not none %}
-            <div {% if comet.real_mag is none %}class="po-lead"{% endif %}>{{ _('prediction') }} {{ '%.1f' | format(item.predicted_mag) }} mag</div>
+            {% if comet.real_mag is none %}<div class="po-lead">{{ '%.1f' | format(item.predicted_mag) }} mag</div><div>{{ _('prediction') }}</div>
+            {% else %}<div>{{ _('prediction') }} {{ '%.1f' | format(item.predicted_mag) }} mag</div>{% endif %}
         {% endif %}
         {% if comet.real_coma_diameter is not none %}<div>{{ _('coma') }} {{ '%.1f' | format(comet.real_coma_diameter) }}′</div>{% endif %}
         {% if item %}
