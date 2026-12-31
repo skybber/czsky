@@ -133,12 +133,26 @@
     </div>
 {% endmacro %}
 
+{# Switch of the list of observed objects, only for signed in users; the page handles the click by the id #}
+{% macro observed_switch(id, is_observed) %}
+    {% if current_user.is_authenticated %}
+        <span class="ui icon label po-observed">
+            <a id="{{ id }}" class="icon detail" href="#" aria-label="{{ _('Add to observed') }}" data-tooltip="{{ _('Add to observed') }}" data-variation="mini" data-inverted="" data-position="bottom left">
+                <i class="eye {{ '' if is_observed else 'slash outline' }} icon"></i>
+            </a>
+        </span>
+    {% endif %}
+{% endmacro %}
+
 {% macro overview_styles() %}
     <style>
         .po-top { display: flex; flex-wrap: wrap; gap: 1em 1.6em; align-items: center; }
         .po-top .po-disk { width: 180px; height: 180px; }
         .po-side { flex: 1 1 240px; min-width: 0; }
         .po-lead { font-size: 1.15em; font-weight: bold; }
+        .po-head { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.2em; }
+        .po-observed .detail { margin-left: 0 !important; color: inherit !important; opacity: 1 !important; }
+        .po-observed .detail .icon { margin: 0 !important; font-size: 1.25em; }
         .po-times { display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; margin-top: 0.3em; }
         .po-section { margin: 1.6em 0 0.6em !important; }
         .po-events td:first-child { white-space: nowrap; }

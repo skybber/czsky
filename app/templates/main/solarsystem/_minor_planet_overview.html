@@ -14,20 +14,17 @@
     {{ planet_macros.sky_gradient(sky_stops) }}
     <div class="po-top">
         <div>
-            {% if item.mag is not none %}
-                <div class="po-lead">{{ '%.1f' | format(item.mag) }} mag</div>
-            {% endif %}
+            <div class="po-head">
+                {% if item.mag is not none %}<span class="po-lead">{{ '%.1f' | format(item.mag) }} mag</span>{% endif %}
+                {{ planet_macros.observed_switch('switch_observed_minor_planet', is_observed) }}
+            </div>
             {% if item.constellation %}<div>{{ item.constellation.name | title }}</div>{% endif %}
             <div>{{ _('%(angle)s° from the Sun', angle=item.elongation | round | int) }}</div>
-            {% if current_user.is_authenticated %}
-                <a id="switch_observed_minor_planet" class="icon detail" href="#" data-tooltip="{{ _('Add to observed') }}" data-variation="mini" data-inverted="">
-                    <i class="eye {{ '' if is_observed else 'slash outline black' }} icon"></i>
-                </a>
-            {% endif %}
         </div>
         {{ planet_macros.night_panel(item, night, now_offset) }}
     </div>
 {% else %}
+    {{ planet_macros.observed_switch('switch_observed_minor_planet', is_observed) }}
     <p>{{ _('Orbital elements of the minor planet are not available.') }}</p>
 {% endif %}
 

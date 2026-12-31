@@ -21,7 +21,7 @@ from app.commons.light_curve_utils import (
     parse_light_curve_range,
 )
 from app.commons.minor_planet_utils import _get_apparent_magnitude_hg
-from app.models import Comet, CometObservation, MinorPlanet, Role
+from app.models import Comet, CometObservation, MinorPlanet, Role, User
 from config import TestingConfig
 
 
@@ -109,7 +109,8 @@ class LightCurveViewsTestCase(unittest.TestCase):
         self.assertEqual(121, len(data['shifted']))
         self.assertIn('Perihelion, 0.80 au', html)
         self.assertIn('A. First', html)
-        self.assertIn('9.0 mag</div>', html)
+        self.assertIn('9.0 mag</span>', html)
+        self.assertNotIn('switch_observed_comet"', html)
         self.assertIn('coma 3.2′', html)
 
     def test_comet_overview_without_magnitudes_and_elements(self):
@@ -166,6 +167,21 @@ class LightCurveViewsTestCase(unittest.TestCase):
             response = self.client.get('/minor-planet/99999/catalogue_data')
         self.assertEqual(200, response.status_code)
         self.assertNotIn(b'po-course-data', response.data)
+
+    def test_switch_of_observed_objects(self):
+        comet = self._create_comet()
+        db.session.add(MinorPlanet(int_designation=99999, designation='Unknown'))
+        db.session.add(User(user_name='observer', email='observer@example.test', password='password', confirmed=True,
+                            role=Role.query.filter_by(name='User').first()))
+        db.session.commit()
+        self.client.post('/account/login', data={'email': 'observer@example.test', 'password': 'password'})
+        for page, element_id in (('/comet/{}/cobs-observations'.format(comet.comet_id), 'switch_observed_comet'),
+                                 ('/minor-planet/99999/catalogue_data', 'switch_observed_minor_planet')):
+            with patch('app.main.solarsystem.minor_planet_views.find_mpc_minor_planet_or_none', return_value=None):
+                self.assertIn('id="{}"'.format(element_id), self.client.get(page).get_data(as_text=True))
+                switch_url = page.rsplit('/', 1)[0] + '/switch-observed-list'
+                self.assertEqual({'result': 'on'}, self.client.get(switch_url).get_json())
+                self.assertIn('<i class="eye  icon">', self.client.get(page).get_data(as_text=True))
 
     def test_old_minor_planet_tabs_lead_to_overview(self):
         db.session.add(MinorPlanet(int_designation=4, designation='(4) Vesta'))

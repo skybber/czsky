@@ -4521,3 +4521,6 @@ msgstr "Noc a viditelnost platí pro místo %(place)s: kometa alespoň %(planet_
 
 msgid "The highlighted parts of the light curve are the time when the comet is observable at night, the large dot is the perihelion, the dashed vertical line is the current date."
 msgstr "Zvýrazněné části světelné křivky jsou období, kdy je kometa v noci pozorovatelná, velká tečka je přísluní, čárkovaná svislá čára je aktuální datum."
+
+msgid "Observed brightness"
+msgstr "Pozorovaná jasnost"
